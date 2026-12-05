@@ -5,6 +5,7 @@ and stores the fields we search on, plus image URLs and prices. Printings that b
 doesn't contain (e.g. non-English cards in someone's collection) are fetched through the
 /cards/collection endpoint in batches of 75, well under Scryfall's 10 requests per second.
 """
+import gzip
 import json
 import logging
 import threading
@@ -148,6 +149,30 @@ def fill_missing_prices(conn) -> None:
         )
 
 
+def open_bulk_file(path):
+    """Open a downloaded bulk file as binary, unpacking it if it's gzipped."""
+    with open(path, "rb") as fh:
+        magic = fh.read(2)
+    return gzip.open(path, "rb") if magic == b"\x1f\x8b" else open(path, "rb")
+
+
+def iter_bulk_cards(fh):
+    """Yield card dicts from either a JSON array or a JSON Lines bulk file."""
+    first = fh.read(1)
+    while first in (b" ", b"\n", b"\r", b"\t", b"\xef", b"\xbb", b"\xbf"):
+        first = fh.read(1)
+    if first == b"[":
+        fh.seek(0)
+        yield from ijson.items(fh, "item", use_float=True)
+        return
+    line = first + fh.readline()
+    while line:
+        line = line.strip().rstrip(b",")
+        if line and line not in (b"[", b"]"):
+            yield json.loads(line)
+        line = fh.readline()
+
+
 def sync_bulk() -> None:
     """Download Scryfall's default_cards bulk file and load it. Safe to call from a thread."""
     if not _lock.acquire(blocking=False):
@@ -158,15 +183,19 @@ def sync_bulk() -> None:
         with httpx.Client(headers=HEADERS, timeout=httpx.Timeout(60, read=300), follow_redirects=True) as client:
             listing = client.get(f"{API}/bulk-data/default-cards")
             listing.raise_for_status()
-            uri = listing.json()["download_uri"]
+            info = listing.json()
+            # Scryfall now publishes gzipped JSON Lines; older listings had a plain JSON array.
+            uri = info.get("jsonl_download_uri") or info.get("download_uri")
+            if not uri:
+                raise RuntimeError(f"No download link in Scryfall bulk listing: {sorted(info)}")
             with client.stream("GET", uri) as resp:
                 resp.raise_for_status()
                 with open(tmp, "wb") as fh:
                     for chunk in resp.iter_bytes(1 << 20):
                         fh.write(chunk)
         _status(sync_message="Loading cards into the database")
-        with db.session() as conn, open(tmp, "rb") as fh:
-            count = load_cards(conn, ijson.items(fh, "item", use_float=True))
+        with db.session() as conn, open_bulk_file(tmp) as fh:
+            count = load_cards(conn, iter_bulk_cards(fh))
             fill_missing_prices(conn)
         _status(sync_state="idle", sync_message=f"Loaded {count:,} cards", last_sync_at=_now())
         log.info("Scryfall sync done: %s cards", count)
@@ -197,12 +226,13 @@ def fetch_missing() -> int:
         for start in range(0, len(ids), 75):
             chunk = ids[start:start + 75]
             try:
-                resp = client.post(
-                    f"{API}/cards/collection", json={"identifiers": [{"id": i} for i in chunk]}
-                )
-                if resp.status_code == 429:
-                    time.sleep(5)
-                    continue
+                for attempt in range(4):  # retry the same batch when rate limited
+                    resp = client.post(
+                        f"{API}/cards/collection", json={"identifiers": [{"id": i} for i in chunk]}
+                    )
+                    if resp.status_code != 429:
+                        break
+                    time.sleep(5 * (attempt + 1))
                 resp.raise_for_status()
                 cards = resp.json().get("data", [])
             except Exception:
