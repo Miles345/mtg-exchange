@@ -43,6 +43,9 @@ docker compose up -d --build
 Put it behind a reverse proxy with HTTPS (Caddy, Traefik, Nginx Proxy Manager) or a Cloudflare Tunnel / Tailscale,
 and set `COOKIE_SECURE=1` in `.env`. Don't expose port 8000 directly to the internet without HTTPS.
 
+Before it's reachable from outside, create the admin account: whoever opens the site first becomes admin.
+The container runs as an unprivileged user (uid 1000) and hands `./data` to that user on start.
+
 ## Configuration (`.env`)
 
 | Variable | Default | Meaning |
@@ -51,6 +54,7 @@ and set `COOKIE_SECURE=1` in `.env`. Don't expose port 8000 directly to the inte
 | `SCRYFALL_SYNC_HOURS` | `24` | How often to re-download card data and prices |
 | `COOKIE_SECURE` | `0` | Set to `1` when served over HTTPS |
 | `SECRET_KEY` | generated | Signs login cookies; generated into `data/secret_key` if unset |
+| `FORWARDED_ALLOW_IPS` | private networks | Proxies trusted to pass the visitor's IP in `X-Forwarded-For` (used by the login throttle) |
 
 ## Exporting from ManaBox
 
