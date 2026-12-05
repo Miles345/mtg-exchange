@@ -1,0 +1,80 @@
+# MTG Exchange
+
+A small self-hosted web app where a group of friends upload their Magic: The Gathering
+collections (ManaBox CSV exports) and search each other's cards with Scryfall-style queries.
+
+- **Own login per person.** The first visitor creates the admin account; the admin adds everyone else.
+- **Upload = replace.** Uploading a ManaBox CSV replaces your whole collection.
+- **Scryfall-style search** across everyone's collections: `t:dragon c:r mv<=4 price<2 is:foil owner:alex`.
+  See `/help` in the app for every keyword.
+- **Card images and prices from Scryfall.** The server downloads Scryfall's `default_cards` bulk file
+  once a day (one download, no API hammering) and keeps it in SQLite. Printings missing from that file,
+  such as non-English cards, are fetched in batches of 75 through `/cards/collection`.
+- **Want lists.** Paste a card list, send it to a friend, and see at once how many of each card they own.
+  They can mark how many they'll give, set a status (open, accepted, declined, done) and reply.
+
+Stack: Python 3.12, FastAPI, Jinja2 templates with htmx, SQLite. One Docker container.
+
+## Run it on a home server
+
+```sh
+git clone https://github.com/Miles345/mtg-exchange.git
+cd mtg-exchange
+cp .env.example .env        # optional: currency, sync interval, HTTPS cookie flag
+docker compose up -d --build
+```
+
+Open `http://<server-ip>:8000`, create the admin account, then add your friends under **Admin**.
+
+The first Scryfall download starts right after the first launch and takes a few minutes
+(about 500 MB download, about 150 MB on disk afterwards). Until it finishes, cards show without images and prices.
+
+All data lives in `./data` (the SQLite database and the cookie-signing key). Back up that folder.
+
+### Updating
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+### Reaching it from outside your home network
+
+Put it behind a reverse proxy with HTTPS (Caddy, Traefik, Nginx Proxy Manager) or a Cloudflare Tunnel / Tailscale,
+and set `COOKIE_SECURE=1` in `.env`. Don't expose port 8000 directly to the internet without HTTPS.
+
+## Configuration (`.env`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PRICE_CURRENCY` | `eur` | `eur` (Cardmarket) or `usd` (TCGplayer) for showing and sorting prices |
+| `SCRYFALL_SYNC_HOURS` | `24` | How often to re-download card data and prices |
+| `COOKIE_SECURE` | `0` | Set to `1` when served over HTTPS |
+| `SECRET_KEY` | generated | Signs login cookies; generated into `data/secret_key` if unset |
+
+## Exporting from ManaBox
+
+In ManaBox, open your collection, choose **Export → CSV**, and upload the file on the **Upload** page.
+The parser reads ManaBox's columns (`Name`, `Set code`, `Collector number`, `Foil`, `Quantity`, `Scryfall ID`,
+`Condition`, `Language`, …) and ignores the rest.
+
+## Development
+
+```sh
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+SCRYFALL_SYNC_ENABLED=0 uvicorn app.main:app --reload
+pytest
+```
+
+Code map:
+
+- `app/main.py` routes and pages
+- `app/search.py` Scryfall-style query parser that compiles to SQL
+- `app/manabox.py` ManaBox CSV import
+- `app/scryfall.py` bulk data sync and missing-card lookup
+- `app/wants.py` want-list parsing and matching
+- `app/templates/` Jinja2 + htmx templates
+
+Card data and images are provided by [Scryfall](https://scryfall.com). This project isn't affiliated with
+Scryfall or Wizards of the Coast.

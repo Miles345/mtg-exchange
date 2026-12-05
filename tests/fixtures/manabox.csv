@@ -1,0 +1,7 @@
+Name,Set code,Set name,Collector number,Foil,Rarity,Quantity,ManaBox ID,Scryfall ID,Purchase price,Misprint,Altered,Condition,Language,Purchase price currency
+Lightning Bolt,m10,Magic 2010,146,normal,common,4,1001,aaaaaaaa-0000-0000-0000-000000000001,1.5,false,false,near_mint,en,EUR
+Lightning Bolt,m10,Magic 2010,146,foil,common,1,1002,aaaaaaaa-0000-0000-0000-000000000001,10,false,false,light_played,en,EUR
+Counterspell,mh2,Modern Horizons 2,267,normal,uncommon,2,1003,aaaaaaaa-0000-0000-0000-000000000002,1,false,false,near_mint,de,EUR
+"Delver of Secrets // Insectile Aberration",isd,Innistrad,51,normal,common,3,1004,aaaaaaaa-0000-0000-0000-000000000003,0.2,false,false,excellent,en,EUR
+Sol Ring,c21,Commander 2021,263,normal,uncommon,1,1005,aaaaaaaa-0000-0000-0000-000000000004,1,false,false,near_mint,en,EUR
+Mystery Card,xyz,Unknown,1,normal,rare,1,1006,,0,false,false,near_mint,en,EUR

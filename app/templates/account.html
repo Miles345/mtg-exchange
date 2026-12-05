@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="narrow">
+  <h1>Account</h1>
+  <p>Logged in as <strong>{{ user.username }}</strong>{% if user.is_admin %} (admin){% endif %}.</p>
+  <form method="post" action="/account/password" class="stack card-box">
+    <h2>Change password</h2>
+    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" name="new" minlength="8" autocomplete="new-password" required></label>
+    <button>Change password</button>
+  </form>
+</section>
+{% endblock %}

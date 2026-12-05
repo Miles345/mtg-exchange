@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="narrow card-box">
+  <h1>Welcome</h1>
+  <p>Create the first account. It becomes the admin, who adds everyone else.</p>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  <form method="post" action="/setup" class="stack">
+    <label>Username <input name="username" value="{{ username or '' }}" required autofocus></label>
+    <label>Password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+    <button>Create admin account</button>
+  </form>
+</section>
+{% endblock %}

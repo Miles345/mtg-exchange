@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin</h1>
+<h2>Players</h2>
+<table class="table">
+  <thead><tr><th>Username</th><th class="num">Cards</th><th>Last upload</th><th>Reset password</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr>
+    <td>{{ u.username }}{% if u.is_admin %} <span class="tag">admin</span>{% endif %}</td>
+    <td class="num">{{ "{:,}".format(u.cards) }}</td>
+    <td>{{ u.collection_updated_at or 'never' }}</td>
+    <td><form method="post" action="/admin/users/{{ u.id }}/password" class="inline-form">
+      <input type="password" name="password" minlength="8" placeholder="New password" required autocomplete="new-password"><button>Set</button></form></td>
+    <td>{% if u.id != user.id %}<form method="post" action="/admin/users/{{ u.id }}/delete" onsubmit="return confirm('Delete {{ u.username }} and their collection?')"><button class="danger">Delete</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<form method="post" action="/admin/users" class="card-box inline-form">
+  <strong>Add a player</strong>
+  <input name="username" placeholder="Username" required>
+  <input name="password" type="password" minlength="8" placeholder="Starting password" required autocomplete="new-password">
+  <label class="check"><input type="checkbox" name="is_admin" value="1"> Admin</label>
+  <button>Add</button>
+</form>
+
+<h2>Scryfall card data</h2>
+<p>{{ "{:,}".format(card_count) }} cards stored. Last full download: {{ meta.last_sync_at or 'never' }}.
+   Status: <strong>{{ meta.sync_state or 'idle' }}</strong>{% if meta.sync_message %}, {{ meta.sync_message }}{% endif %}.</p>
+{% if unknown %}<p class="warn">{{ unknown }} collection entries have no Scryfall match yet.</p>{% endif %}
+<form method="post" action="/admin/sync"><button {{ 'disabled' if not sync_enabled }}>Download card data now</button></form>
+{% endblock %}

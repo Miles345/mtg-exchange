@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="narrow">
+  <h1>Upload your collection</h1>
+  <p>Your collection right now: <strong>{{ "{:,}".format(cards) }}</strong> cards in {{ "{:,}".format(entries) }} entries.</p>
+  <div class="card-box">
+    <form method="post" action="/upload" enctype="multipart/form-data" class="stack">
+      <label>ManaBox CSV export <input type="file" name="file" accept=".csv,text/csv" required></label>
+      <p class="warn small">Uploading <strong>replaces your whole collection</strong> with the contents of this file.</p>
+      <button>Upload and replace</button>
+    </form>
+  </div>
+  <h2>How to export from ManaBox</h2>
+  <ol>
+    <li>In ManaBox, open <em>Collection</em>.</li>
+    <li>Open the menu (⋮) and choose <em>Export</em>, then <em>CSV</em>.</li>
+    <li>Save or share the file to your computer and upload it here.</li>
+  </ol>
+</section>
+{% endblock %}

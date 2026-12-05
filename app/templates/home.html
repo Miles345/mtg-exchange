@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="searchbar" action="/" method="get"
+      hx-get="/" hx-target="#results" hx-push-url="true"
+      hx-trigger="submit, input changed delay:500ms from:#q, change">
+  <input id="q" name="q" type="search" value="{{ q }}" autofocus autocomplete="off"
+         placeholder='Search like Scryfall: t:dragon c:r mv<=4 price<2 is:foil owner:alex'>
+  <select name="scope" aria-label="Whose cards">
+    <option value="all" {{ 'selected' if scope == 'all' }}>Everyone</option>
+    <option value="friends" {{ 'selected' if scope == 'friends' }}>Friends only</option>
+    <option value="mine" {{ 'selected' if scope == 'mine' }}>Only mine</option>
+  </select>
+  <select name="sort" aria-label="Sort">
+    <option value="name" {{ 'selected' if sort == 'name' }}>Name</option>
+    <option value="price" {{ 'selected' if sort == 'price' }}>Price ↓</option>
+    <option value="price_asc" {{ 'selected' if sort == 'price_asc' }}>Price ↑</option>
+    <option value="mv" {{ 'selected' if sort == 'mv' }}>Mana value</option>
+    <option value="set" {{ 'selected' if sort == 'set' }}>Set (newest)</option>
+    <option value="owner" {{ 'selected' if sort == 'owner' }}>Owner</option>
+  </select>
+  <select name="view" aria-label="View">
+    <option value="grid" {{ 'selected' if view == 'grid' }}>Images</option>
+    <option value="list" {{ 'selected' if view == 'list' }}>List</option>
+  </select>
+  <button>Search</button>
+</form>
+<p class="muted small">Tip: <code>owner:me</code>, <code>-owner:me</code>, <code>(c:u or c:b) t:instant</code>, <code>f:commander id:wub</code>. <a href="/help">All keywords</a></p>
+
+<div id="results">{% include "_results.html" %}</div>
+
+{% if not q and scope == 'all' %}
+<h2>Collections</h2>
+<table class="table">
+  <thead><tr><th>Player</th><th class="num">Cards</th><th class="num">Est. value</th><th>Last upload</th></tr></thead>
+  <tbody>
+  {% for f in friends %}
+    <tr>
+      <td><a href="/u/{{ f.username }}">{{ f.username }}</a></td>
+      <td class="num">{{ "{:,}".format(f.cards) }}</td>
+      <td class="num">{{ f.value | money }}</td>
+      <td>{{ f.collection_updated_at or 'never' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if not synced %}<p class="muted small">Card images and prices appear once the first Scryfall download finishes (a few minutes after the first start).</p>{% endif %}
+{% endif %}
+{% endblock %}

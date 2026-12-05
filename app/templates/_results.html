@@ -1,0 +1,51 @@
+{% if error %}
+  <div class="flash error">{{ error }} <a href="/help">Search syntax</a></div>
+{% elif q or scope != 'all' %}
+  <p class="muted">{{ "{:,}".format(total) }} entr{{ 'y' if total == 1 else 'ies' }}, {{ "{:,}".format(total_cards) }} card{{ '' if total_cards == 1 else 's' }}</p>
+  {% if view == 'list' %}
+  <table class="table">
+    <thead><tr><th>Name</th><th>Set</th><th>#</th><th>Finish</th><th>Cond.</th><th>Lang</th><th class="num">Qty</th><th>Owner</th><th class="num">Price</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">{{ r.display_name }}</a>
+            <div class="muted small">{{ r.type_line or '' }}</div></td>
+        <td title="{{ r.set_display or '' }}">{{ (r.set_code or '') | upper }}</td>
+        <td>{{ r.collector_number or '' }}</td>
+        <td>{% if r.finish != 'nonfoil' %}<span class="tag foil">{{ r.finish }}</span>{% endif %}</td>
+        <td>{{ r.condition | cond }}</td>
+        <td>{{ (r.language or '') | upper }}</td>
+        <td class="num">{{ r.quantity }}</td>
+        <td><a href="/u/{{ r.owner }}">{{ r.owner }}</a></td>
+        <td class="num">{{ r.price | money }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="grid">
+    {% for r in rows %}
+    <figure class="tile">
+      <a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">
+        {% if r.image_normal %}<img src="{{ r.image_normal }}" alt="{{ r.display_name }}" loading="lazy">
+        {% else %}<div class="noimg">{{ r.display_name }}</div>{% endif %}
+      </a>
+      <span class="qty">{{ r.quantity }}×</span>
+      {% if r.finish != 'nonfoil' %}<span class="foilmark">{{ r.finish }}</span>{% endif %}
+      <figcaption>
+        <strong>{{ r.display_name }}</strong>
+        <span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span>
+        <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if prev_url or next_url %}
+  <nav class="pager">
+    {% if prev_url %}<a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#results" hx-push-url="true">← Previous</a>{% endif %}
+    <span>Page {{ page }}</span>
+    {% if next_url %}<a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#results" hx-push-url="true">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+{% endif %}

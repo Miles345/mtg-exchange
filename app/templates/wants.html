@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="heading-row"><h1>Want lists</h1><a class="button" href="/wants/new">New want list</a></div>
+{% macro list_table(lists, who) %}
+<table class="table">
+  <thead><tr><th>Title</th><th>{{ who }}</th><th class="num">Cards</th><th>Status</th><th>Updated</th></tr></thead>
+  <tbody>
+  {% for w in lists %}
+  <tr class="{{ 'unseen' if who == 'From' and not w.seen_by_recipient }}">
+    <td><a href="/wants/{{ w.id }}">{{ w.title }}</a></td>
+    <td>{{ w.from_name if who == 'From' else w.to_name }}</td>
+    <td class="num">{{ w.card_count }}</td>
+    <td><span class="status {{ w.status }}">{{ want_statuses[w.status] }}</span></td>
+    <td>{{ w.updated_at }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">Nothing here yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+<h2>Received</h2>
+{{ list_table(received, 'From') }}
+<h2>Sent</h2>
+{{ list_table(sent, 'To') }}
+{% endblock %}

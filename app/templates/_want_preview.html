@@ -1,0 +1,15 @@
+{% if not items %}
+  <p class="muted">Paste cards on the left to see what {{ target.username if target else 'your friend' }} has.</p>
+{% else %}
+  {% set have = items | selectattr('have') | list %}
+  <h3>{% if target %}{{ target.username }} has {{ have | length }} of {{ items | length }} cards{% else %}Choose a friend to check their collection{% endif %}</h3>
+  <ul class="matchlist">
+  {% for i in items %}
+    <li class="{{ 'ok' if i.have >= i.quantity else ('part' if i.have else 'none') }}">
+      <span>{{ i.quantity }} × {{ i.card_name }}</span>
+      {% if target %}<span class="muted">has {{ i.have }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% if bad %}<p class="warn small">Couldn't read: {{ bad | join(', ') }}</p>{% endif %}
+{% endif %}

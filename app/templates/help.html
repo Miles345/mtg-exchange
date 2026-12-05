@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Search syntax</h1>
+<p>Search works like <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Scryfall</a>, over everyone's collections.
+Combine terms with spaces (all must match), <code>or</code>, parentheses, and <code>-</code> to exclude. Put values with spaces in quotes.</p>
+<table class="table">
+  <thead><tr><th>Keyword</th><th>Meaning</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>plain words</td><td>Name contains</td><td><code>bolt</code></td></tr>
+    <tr><td><code>!"…"</code></td><td>Exact name</td><td><code>!"Sol Ring"</code></td></tr>
+    <tr><td><code>t:</code> <code>type:</code></td><td>Type line</td><td><code>t:"legendary creature"</code></td></tr>
+    <tr><td><code>o:</code> <code>oracle:</code></td><td>Rules text (<code>~</code> = card name)</td><td><code>o:"draw a card"</code></td></tr>
+    <tr><td><code>kw:</code></td><td>Keyword ability</td><td><code>kw:flying</code></td></tr>
+    <tr><td><code>c:</code> <code>color:</code></td><td>Colors (<code>:</code> means at least), also <code>=</code> <code>&lt;=</code> <code>&gt;</code>, guild and shard names, <code>c:m</code>, <code>c:c</code>, <code>c=2</code></td><td><code>c:rg</code> <code>c=izzet</code></td></tr>
+    <tr><td><code>id:</code></td><td>Color identity (<code>:</code> means fits in)</td><td><code>id:esper</code></td></tr>
+    <tr><td><code>m:</code> <code>mana:</code></td><td>Mana cost contains</td><td><code>m:{R}{R}</code> <code>m:2UU</code></td></tr>
+    <tr><td><code>mv</code> <code>pow</code> <code>tou</code> <code>loy</code></td><td>Numbers, with <code>= != &lt; &gt; &lt;= &gt;=</code></td><td><code>mv&lt;=3</code> <code>pow&gt;=5</code></td></tr>
+    <tr><td><code>r:</code></td><td>Rarity, also with <code>&gt;=</code></td><td><code>r:mythic</code> <code>r&gt;=rare</code></td></tr>
+    <tr><td><code>s:</code> <code>set:</code> <code>cn:</code></td><td>Set code, collector number</td><td><code>s:mh3</code></td></tr>
+    <tr><td><code>price</code> <code>eur</code> <code>usd</code></td><td>Price of that finish ({{ currency | upper }} by default)</td><td><code>price&gt;10</code> <code>usd&lt;1</code></td></tr>
+    <tr><td><code>f:</code> <code>banned:</code></td><td>Legal / banned in a format</td><td><code>f:modern</code> <code>f:commander</code></td></tr>
+    <tr><td><code>is:</code></td><td><code>foil</code>, <code>nonfoil</code>, <code>etched</code>, <code>dfc</code>, <code>commander</code>, <code>misprint</code>, <code>altered</code>, <code>unknown</code></td><td><code>is:foil</code></td></tr>
+    <tr><td><code>owner:</code></td><td>Whose collection (<code>me</code> works)</td><td><code>owner:alex</code> <code>-owner:me</code></td></tr>
+    <tr><td><code>cond:</code></td><td>Condition: <code>m nm ex gd lp pl po</code></td><td><code>cond:nm</code></td></tr>
+    <tr><td><code>lang:</code></td><td>Language code or name</td><td><code>lang:de</code> <code>lang:japanese</code></td></tr>
+    <tr><td><code>qty</code> <code>year</code></td><td>Copies owned, release year</td><td><code>qty&gt;=4</code> <code>year&lt;2000</code></td></tr>
+  </tbody>
+</table>
+{% endblock %}

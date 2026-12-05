@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>New want list</h1>
+<div class="two-col">
+  <form method="post" action="/wants" class="stack card-box"
+        hx-post="/wants/preview" hx-target="#preview" hx-trigger="load, input changed delay:600ms, change">
+    <label>Send to
+      <select name="to_user" required>
+        <option value="">Choose a friend…</option>
+        {% for o in others %}<option value="{{ o.id }}" {{ 'selected' if to|string == o.id|string }}>{{ o.username }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Title <input name="title" placeholder="e.g. Cards for my Atraxa deck"></label>
+    <label>Cards, one per line
+      <textarea name="cards" rows="14" required placeholder="4 Lightning Bolt
+1x Sol Ring (C21) 263
+Counterspell">{{ cards }}</textarea></label>
+    <label>Note (optional) <textarea name="note" rows="2"></textarea></label>
+    <button>Send want list</button>
+  </form>
+  <div id="preview" class="card-box"></div>
+</div>
+{% endblock %}

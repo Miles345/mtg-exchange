@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="heading-row">
+  <div>
+    <h1>{{ want.title }}</h1>
+    <p class="muted">From <strong>{{ want.from_name }}</strong> to <strong>{{ want.to_name }}</strong> · {{ want.created_at }} ·
+      <span class="status {{ want.status }}">{{ want_statuses[want.status] }}</span></p>
+  </div>
+  {% if not is_recipient %}
+  <form method="post" action="/wants/{{ want.id }}/delete" onsubmit="return confirm('Delete this want list?')">
+    <button class="danger">Delete</button>
+  </form>
+  {% endif %}
+</div>
+{% if want.note %}<blockquote>{{ want.note }}</blockquote>{% endif %}
+{% if want.reply %}<blockquote class="reply"><strong>{{ want.to_name }}:</strong> {{ want.reply }}</blockquote>{% endif %}
+
+<p>{{ want.to_name }} owns <strong>{{ available }}</strong> of the <strong>{{ wanted }}</strong> wanted cards.
+  {% if offered %}Offered so far: <strong>{{ offered }}</strong> cards (about {{ offered_value | money }}).{% endif %}</p>
+
+<form method="post" action="/wants/{{ want.id }}/reply">
+<table class="table">
+  <thead><tr><th></th><th>Card</th><th class="num">Wanted</th><th class="num">{{ want.to_name }} has</th><th>Printings</th><th class="num">Price</th><th class="num">Offered</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr class="{{ 'ok' if i.have >= i.quantity else ('part' if i.have else 'none') }}">
+    <td class="thumb">{% if i.image %}<img src="{{ i.image }}" alt="" loading="lazy">{% endif %}</td>
+    <td>{{ i.card_name }}{% if i.set_code %} <span class="muted">({{ i.set_code | upper }})</span>{% endif %}</td>
+    <td class="num">{{ i.quantity }}</td>
+    <td class="num">{{ i.have }}</td>
+    <td class="small">{% for r in i.rows %}{{ r.quantity }}× {{ (r.set_code or '') | upper }}{% if r.finish != 'nonfoil' %} {{ r.finish }}{% endif %} {{ r.condition | cond }}{% if r.language and r.language != 'en' %} {{ r.language | upper }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+    <td class="num">{{ i.price | money }}</td>
+    <td class="num">
+      {% if is_recipient %}<input class="qty-input" type="number" name="offer_{{ i.id }}" min="0" max="{{ i.quantity }}" value="{{ i.offered }}">
+      {% else %}{{ i.offered }}{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if is_recipient %}
+<div class="card-box stack">
+  <label>Status
+    <select name="status">{% for k, v in want_statuses.items() %}<option value="{{ k }}" {{ 'selected' if want.status == k }}>{{ v }}</option>{% endfor %}</select>
+  </label>
+  <label>Reply to {{ want.from_name }} <textarea name="reply" rows="2">{{ want.reply or '' }}</textarea></label>
+  <button>Save reply</button>
+</div>
+{% endif %}
+</form>
+
+<details><summary>Copy as text</summary><textarea rows="8" readonly>{{ as_text }}</textarea></details>
+{% endblock %}
