@@ -1,0 +1,14 @@
+<div class="mark{{ ' on' if mark_qty }}" id="mark-{{ r.id }}">
+  {% if mark_qty %}
+    <label>Want
+      <input type="number" name="quantity" min="0" max="{{ r.quantity }}" value="{{ mark_qty }}" class="mark-qty"
+             hx-post="/marks/{{ r.id }}" hx-trigger="change" hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">
+      <span class="muted small">of {{ r.quantity }}</span>
+    </label>
+    <button type="button" class="link" title="Unmark" aria-label="Unmark"
+            hx-post="/marks/{{ r.id }}" hx-vals='{"quantity": 0}' hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">&times;</button>
+  {% else %}
+    <button type="button" class="want-btn"
+            hx-post="/marks/{{ r.id }}" hx-vals='{"quantity": 1}' hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">+ Want</button>
+  {% endif %}
+</div>

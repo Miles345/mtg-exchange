@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, config, db, manabox, scryfall, search, wants
+from . import auth, config, db, exchange, manabox, scryfall, search, wants
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -95,6 +95,7 @@ def current_user(request: Request, conn=Depends(get_conn)):
     request.state.inbox = conn.execute(
         "SELECT COUNT(*) FROM want_lists WHERE to_user_id = ? AND seen_by_recipient = 0", (user["id"],)
     ).fetchone()[0]
+    request.state.exchange_new = exchange.unseen_count(conn, user["id"])
     return user
 
 
@@ -111,6 +112,7 @@ def flash(request: Request, message: str, kind: str = "ok"):
 def render(request: Request, name: str, **ctx):
     ctx.setdefault("user", getattr(request.state, "user", None))
     ctx.setdefault("inbox", getattr(request.state, "inbox", 0))
+    ctx.setdefault("exchange_new", getattr(request.state, "exchange_new", 0))
     ctx["flashes"] = request.session.pop("flash", [])
     return templates.TemplateResponse(request, name, ctx)
 
@@ -207,13 +209,14 @@ def validate_new_user(conn, username: str, password: str):
 
 def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: str):
     extra = None
-    if scope == "friends":
+    # An explicit owner: in the query wins over the default "friends only" scope.
+    if scope == "friends" and "owner:" not in q.lower():
         extra = search.Clause("ci.user_id != ?", [user["id"]])
     elif scope == "mine":
         extra = search.Clause("ci.user_id = ?", [user["id"]])
     ctx = {"q": q, "scope": scope, "sort": sort, "page": page, "view": view, "error": None,
-           "rows": [], "total": 0, "total_cards": 0, "per_page": 60}
-    if not q.strip() and scope == "all":
+           "rows": [], "marked": {}, "total": 0, "total_cards": 0, "per_page": 60}
+    if not q.strip() and scope in ("all", "friends"):
         return ctx
     try:
         rows, total, total_cards = search.run(conn, q, me=user["username"], sort=sort, page=page, extra=extra)
@@ -225,14 +228,14 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
         ctx["error"] = "Couldn't run that search."
         return ctx
     params = {"q": q, "scope": scope, "sort": sort, "view": view}
-    ctx.update(rows=rows, total=total, total_cards=total_cards,
+    ctx.update(rows=rows, marked=exchange.marked_for(conn, user["id"], rows), total=total, total_cards=total_cards,
                prev_url="/?" + urlencode({**params, "page": page - 1}) if page > 1 else None,
                next_url="/?" + urlencode({**params, "page": page + 1}) if page * 60 < total else None)
     return ctx
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, q: str = "", scope: str = "all", sort: str = "name", page: int = 1,
+def home(request: Request, q: str = "", scope: str = "friends", sort: str = "name", page: int = 1,
          view: str = "grid", user=Depends(current_user), conn=Depends(get_conn)):
     ctx = search_context(conn, user, q, scope, sort, max(page, 1), view)
     if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "results":
@@ -289,7 +292,48 @@ async def upload(request: Request, file: UploadFile = File(...), user=Depends(cu
     return redirect("/?" + urlencode({"q": "owner:me"}))
 
 
-# --- want lists ------------------------------------------------------------
+# --- exchange (cards marked from search) -----------------------------------
+
+
+@app.post("/marks/{item_id}", response_class=HTMLResponse)
+def mark_card(request: Request, item_id: int, quantity: int = Form(1), user=Depends(current_user),
+              conn=Depends(get_conn)):
+    result = exchange.set_mark(conn, user["id"], item_id, quantity)
+    if not request.headers.get("HX-Request"):
+        return redirect(request.headers.get("referer") or "/exchange")
+    if not result:
+        return HTMLResponse("")
+    item, qty = result
+    return render(request, "_mark.html", r=item, mark_qty=qty)
+
+
+@app.get("/exchange", response_class=HTMLResponse)
+def exchange_page(request: Request, user=Depends(current_user), conn=Depends(get_conn)):
+    from_me, i_want = exchange.overview(conn, user["id"])
+    conn.execute("UPDATE marks SET seen_by_owner = 1 WHERE owner_id = ? AND seen_by_owner = 0", (user["id"],))
+    request.state.exchange_new = 0
+    return render(request, "exchange.html", from_me=from_me, i_want=i_want)
+
+
+@app.post("/exchange/{mark_id}/remove")
+def exchange_remove(request: Request, mark_id: int, user=Depends(current_user), conn=Depends(get_conn)):
+    conn.execute("DELETE FROM marks WHERE id = ? AND (wanter_id = ? OR owner_id = ?)",
+                 (mark_id, user["id"], user["id"]))
+    return redirect("/exchange")
+
+
+@app.post("/exchange/clear/{other_id}")
+def exchange_clear(request: Request, other_id: int, side: str = Form(...), user=Depends(current_user),
+                   conn=Depends(get_conn)):
+    if side == "from_me":
+        conn.execute("DELETE FROM marks WHERE owner_id = ? AND wanter_id = ?", (user["id"], other_id))
+    else:
+        conn.execute("DELETE FROM marks WHERE wanter_id = ? AND owner_id = ?", (user["id"], other_id))
+    flash(request, "Cleared.")
+    return redirect("/exchange")
+
+
+# --- want lists (pasted card lists) ----------------------------------------
 
 
 def load_want(conn, want_id: int, user):

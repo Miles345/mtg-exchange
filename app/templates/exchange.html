@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Exchange - MTG Exchange{% endblock %}
+{% block content %}
+<h1>Exchange</h1>
+<p class="muted">Mark cards with <strong>+ Want</strong> in the search results. They show up here for you and for the card's owner.
+  <a href="/?q=-owner%3Ame">Browse friends' cards</a></p>
+
+{% macro group_table(g, side) %}
+<section class="exchange-group">
+  <div class="heading-row">
+    <h3>{% if side == 'from_me' %}{{ g.user }} wants from you{% else %}From {{ g.user }}{% endif %}
+      <span class="muted small">{{ g.cards }} card{{ '' if g.cards == 1 else 's' }} &middot; {{ g.value | money }}</span>
+      {% if side == 'from_me' and g.new %}<span class="badge">{{ g.new }} new</span>{% endif %}
+    </h3>
+    <form method="post" action="/exchange/clear/{{ g.user_id }}" onsubmit="return confirm('Clear all of these marks? Do this once the trade is done.')">
+      <input type="hidden" name="side" value="{{ side }}">
+      <button class="danger">Clear all</button>
+    </form>
+  </div>
+  <table class="table">
+    <thead><tr><th></th><th>Card</th><th>Set</th><th>Finish</th><th class="num">Wanted</th><th class="num">{{ 'You have' if side == 'from_me' else g.user ~ ' has' }}</th><th class="num">Price</th><th></th></tr></thead>
+    <tbody>
+    {% for m in g['items'] %}
+      <tr class="{{ 'unseen' if side == 'from_me' and not m.seen_by_owner }}">
+        <td>{% if m.image_small %}<img class="thumb" src="{{ m.image_small }}" alt="" loading="lazy">{% endif %}</td>
+        <td><a href="{{ m.scryfall_uri or '#' }}" target="_blank" rel="noopener">{{ m.display_name }}</a></td>
+        <td>{{ (m.set_code or '') | upper }} #{{ m.collector_number or '?' }}</td>
+        <td>{% if m.finish != 'nonfoil' %}<span class="tag foil">{{ m.finish }}</span>{% endif %}</td>
+        <td class="num">{{ m.quantity }}</td>
+        <td class="num {{ 'bad' if m.have < m.quantity }}">{{ m.have }}{% if m.have == 0 %} <span class="small">(gone)</span>{% endif %}</td>
+        <td class="num">{{ m.price | money }}</td>
+        <td><form method="post" action="/exchange/{{ m.id }}/remove" class="inline"><button class="link" title="Remove">&times;</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endmacro %}
+
+<h2>Wanted from you</h2>
+{% for g in from_me %}{{ group_table(g, 'from_me') }}{% else %}<p class="muted">Nobody has marked any of your cards yet.</p>{% endfor %}
+
+<h2>You want</h2>
+{% for g in i_want %}{{ group_table(g, 'i_want') }}{% else %}<p class="muted">You haven't marked any cards yet. Search for cards and press <strong>+ Want</strong>.</p>{% endfor %}
+
+<p class="muted small">Prefer pasting a deck list? <a href="/wants">Want lists</a> still work.</p>
+{% endblock %}
