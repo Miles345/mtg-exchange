@@ -4,7 +4,7 @@
   <p class="muted">{{ "{:,}".format(total) }} entr{{ 'y' if total == 1 else 'ies' }}, {{ "{:,}".format(total_cards) }} card{{ '' if total_cards == 1 else 's' }}</p>
   {% if view == 'list' %}
   <table class="table">
-    <thead><tr><th>Name</th><th>Set</th><th>#</th><th>Finish</th><th>Cond.</th><th>Lang</th><th class="num">Qty</th><th>Owner</th><th class="num">Price</th></tr></thead>
+    <thead><tr><th>Name</th><th>Set</th><th>#</th><th>Finish</th><th>Cond.</th><th>Lang</th><th class="num">Qty</th><th>Owner</th><th class="num">Price</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
@@ -18,6 +18,7 @@
         <td class="num">{{ r.quantity }}</td>
         <td><a href="/u/{{ r.owner }}">{{ r.owner }}</a></td>
         <td class="num">{{ r.price | money }}</td>
+        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -36,6 +37,7 @@
         <strong>{{ r.display_name }}</strong>
         <span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span>
         <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
+        {% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% endif %}
       </figcaption>
     </figure>
     {% endfor %}

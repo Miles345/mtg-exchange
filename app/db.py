@@ -94,6 +94,26 @@ CREATE TABLE IF NOT EXISTS want_list_items (
 );
 CREATE INDEX IF NOT EXISTS wli_list ON want_list_items(want_list_id);
 
+-- Cards someone marked as wanted while browsing another player's collection.
+-- Keyed on the printing (card_key) rather than the collection row, because an upload
+-- replaces every collection row of the owner.
+CREATE TABLE IF NOT EXISTS marks (
+    id INTEGER PRIMARY KEY,
+    wanter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    card_key TEXT NOT NULL,
+    scryfall_id TEXT,
+    name TEXT NOT NULL,
+    set_code TEXT,
+    collector_number TEXT,
+    finish TEXT NOT NULL DEFAULT 'nonfoil',
+    quantity INTEGER NOT NULL DEFAULT 1,
+    seen_by_owner INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (wanter_id, owner_id, card_key, finish)
+);
+CREATE INDEX IF NOT EXISTS marks_owner ON marks(owner_id);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 

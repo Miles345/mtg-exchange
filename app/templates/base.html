@@ -13,7 +13,7 @@
     <a class="brand" href="/">MTG Exchange</a>
     <nav>
       <a href="/">Search</a>
-      <a href="/wants">Want lists{% if inbox %} <span class="badge">{{ inbox }}</span>{% endif %}</a>
+      <a href="/exchange">Exchange{% if exchange_new or inbox %} <span class="badge">{{ exchange_new + inbox }}</span>{% endif %}</a>
       <a href="/upload">Upload</a>
       <a href="/help">Syntax</a>
       <a href="/account">{{ user.username }}</a>
