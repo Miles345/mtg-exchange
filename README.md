@@ -82,3 +82,7 @@ Code map:
 
 Card data and images are provided by [Scryfall](https://scryfall.com). This project isn't affiliated with
 Scryfall or Wizards of the Coast.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
