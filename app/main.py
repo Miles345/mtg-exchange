@@ -120,9 +120,9 @@ def redirect(url: str):
 
 
 def client_id(request: Request) -> str:
-    return request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (
-        request.client.host if request.client else "unknown"
-    )
+    # Uvicorn already resolves X-Forwarded-For, but only from trusted proxies (FORWARDED_ALLOW_IPS).
+    # Reading the header here would let any client pick its own address and dodge the login throttle.
+    return request.client.host if request.client else "unknown"
 
 
 def friends(conn):

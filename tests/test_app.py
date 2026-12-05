@@ -83,3 +83,19 @@ def test_all_pages_render(client):
                  "/account", "/admin", "/wants", "/wants/new", "/u/max"]:
         r = client.get(path)
         assert r.status_code == 200, path
+
+
+def test_login_throttle_ignores_spoofed_forwarded_for(client):
+    from app import auth
+
+    auth._failures.clear()
+    client.post("/setup", data={"username": "max", "password": "secret123"})
+    client.post("/logout")
+    for i in range(auth.MAX_FAILURES):
+        client.post("/login", data={"username": "max", "password": "wrong"},
+                    headers={"X-Forwarded-For": f"203.0.113.{i}"})
+    # A fresh fake address must not reset the counter: even the right password is refused now.
+    r = client.post("/login", data={"username": "max", "password": "secret123"},
+                    headers={"X-Forwarded-For": "198.51.100.7"}, follow_redirects=False)
+    assert r.status_code == 200 and "Too many failed attempts" in r.text
+    auth._failures.clear()
