@@ -6,8 +6,8 @@
   <input id="q" name="q" type="search" value="{{ q }}" autofocus autocomplete="off"
          placeholder='Search like Scryfall: t:dragon c:r mv<=4 price<2 is:foil owner:alex'>
   <select name="scope" aria-label="Whose cards">
-    <option value="all" {{ 'selected' if scope == 'all' }}>Everyone</option>
     <option value="friends" {{ 'selected' if scope == 'friends' }}>Friends only</option>
+    <option value="all" {{ 'selected' if scope == 'all' }}>Everyone</option>
     <option value="mine" {{ 'selected' if scope == 'mine' }}>Only mine</option>
   </select>
   <select name="sort" aria-label="Sort">
@@ -28,7 +28,7 @@
 
 <div id="results">{% include "_results.html" %}</div>
 
-{% if not q and scope == 'all' %}
+{% if not q and scope != 'mine' %}
 <h2>Collections</h2>
 <table class="table">
   <thead><tr><th>Player</th><th class="num">Cards</th><th class="num">Est. value</th><th>Last upload</th></tr></thead>

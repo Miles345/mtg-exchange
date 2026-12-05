@@ -27,7 +27,9 @@ def test_full_flow(client):
     assert "6 entries, 12 cards" in r.text
 
     # Search page renders results and errors; htmx gets the partial.
-    r = client.get("/", params={"q": "t:instant", "view": "list"})
+    # Search defaults to friends only, so your own cards need scope=all (or an owner: filter).
+    assert "0 entries" in client.get("/", params={"q": "t:instant"}).text
+    r = client.get("/", params={"q": "t:instant", "view": "list", "scope": "all"})
     assert "Lightning Bolt" in r.text and "Counterspell" in r.text and "Delver" not in r.text
     r = client.get("/", params={"q": "nope:1"}, headers={"HX-Request": "true", "HX-Target": "results"})
     assert "Unknown search keyword" in r.text and "<html" not in r.text

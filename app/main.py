@@ -209,13 +209,14 @@ def validate_new_user(conn, username: str, password: str):
 
 def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: str):
     extra = None
-    if scope == "friends":
+    # An explicit owner: in the query wins over the default "friends only" scope.
+    if scope == "friends" and "owner:" not in q.lower():
         extra = search.Clause("ci.user_id != ?", [user["id"]])
     elif scope == "mine":
         extra = search.Clause("ci.user_id = ?", [user["id"]])
     ctx = {"q": q, "scope": scope, "sort": sort, "page": page, "view": view, "error": None,
            "rows": [], "marked": {}, "total": 0, "total_cards": 0, "per_page": 60}
-    if not q.strip() and scope == "all":
+    if not q.strip() and scope in ("all", "friends"):
         return ctx
     try:
         rows, total, total_cards = search.run(conn, q, me=user["username"], sort=sort, page=page, extra=extra)
@@ -234,7 +235,7 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, q: str = "", scope: str = "all", sort: str = "name", page: int = 1,
+def home(request: Request, q: str = "", scope: str = "friends", sort: str = "name", page: int = 1,
          view: str = "grid", user=Depends(current_user), conn=Depends(get_conn)):
     ctx = search_context(conn, user, q, scope, sort, max(page, 1), view)
     if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "results":

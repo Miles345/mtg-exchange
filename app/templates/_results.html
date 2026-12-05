@@ -1,6 +1,6 @@
 {% if error %}
   <div class="flash error">{{ error }} <a href="/help">Search syntax</a></div>
-{% elif q or scope != 'all' %}
+{% elif q or scope == 'mine' %}
   <p class="muted">{{ "{:,}".format(total) }} entr{{ 'y' if total == 1 else 'ies' }}, {{ "{:,}".format(total_cards) }} card{{ '' if total_cards == 1 else 's' }}</p>
   {% if view == 'list' %}
   <table class="table">
