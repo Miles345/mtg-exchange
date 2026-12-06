@@ -19,6 +19,9 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-siz
 .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
   padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .brand { font-weight: 700; font-size: 18px; color: var(--accent); }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand:hover { text-decoration: none; }
+.brand img { display: block; }
 nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 nav a { color: var(--text); }
 .badge { background: var(--accent); color: #000; border-radius: 9px; padding: 0 7px; font-size: 12px; font-weight: 700; }

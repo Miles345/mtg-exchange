@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MTG Exchange{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/preview.js" defer></script>
@@ -11,7 +12,7 @@
 <body>
   {% if user %}
   <header class="top">
-    <a class="brand" href="/">MTG Exchange</a>
+    <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="28" height="28">MTG Exchange</a>
     <nav>
       <a href="/">Search</a>
       <a href="/exchange">Exchange{% if exchange_new or inbox %} <span class="badge">{{ exchange_new + inbox }}</span>{% endif %}</a>
