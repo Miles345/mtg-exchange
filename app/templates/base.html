@@ -5,23 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MTG Exchange{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/htmx.min.js" defer></script>
-  <script src="/static/preview.js" defer></script>
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  <script src="{{ asset('htmx.min.js') }}" defer></script>
+  <script src="{{ asset('preview.js') }}" defer></script>
+  <script src="{{ asset('menu.js') }}" defer></script>
 </head>
 <body>
   {% if user %}
   <header class="top">
     <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="28" height="28">MTG Exchange</a>
-    <nav>
-      <a href="/">Search</a>
-      <a href="/exchange">Exchange{% if exchange_new or inbox %} <span class="badge">{{ exchange_new + inbox }}</span>{% endif %}</a>
-      <a href="/upload">Upload</a>
-      <a href="/help">Syntax</a>
-      <a href="/account">{{ user.username }}</a>
-      {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
-      <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+    {% set path = request.url.path %}
+    {% macro tab(href, label, active, icon, count=0) %}
+      <a href="{{ href }}"{% if active %} class="active" aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">{{ icon | safe }}</svg>{{ label }}{% if count %} <span class="badge">{{ count }}</span>{% endif %}
+      </a>
+    {% endmacro %}
+    <nav class="tabs" aria-label="Main">
+      {{ tab('/', 'Search', path == '/', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>') }}
+      {{ tab('/exchange', 'Exchange', path.startswith(('/exchange', '/wants')), '<path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/>', exchange_new + inbox) }}
+      {{ tab('/upload', 'Upload', path == '/upload', '<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>') }}
     </nav>
+    <details class="user-menu">
+      <summary aria-label="Menu for {{ user.username }}">
+        <span class="avatar" aria-hidden="true">{{ user.username[0] | upper }}</span>
+        <span class="user-name">{{ user.username }}</span>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="menu">
+        <p class="menu-name">Logged in as <strong>{{ user.username }}</strong></p>
+        <a href="/?scope=mine">My collection</a>
+        <a href="/help">Search syntax</a>
+        <a href="/account">Account</a>
+        {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+        <form method="post" action="/logout"><button>Log out</button></form>
+      </div>
+    </details>
   </header>
   {% endif %}
   <main>

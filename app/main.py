@@ -53,6 +53,12 @@ def money(value):
     return f"{config.CURRENCY_SYMBOL}{value:,.2f}"
 
 
+def asset(name: str) -> str:
+    """Static URL that changes with the file, so browsers never mix new pages with old styles."""
+    return f"/static/{name}?v={int((BASE / 'static' / name).stat().st_mtime)}"
+
+
+templates.env.globals["asset"] = asset
 templates.env.filters["money"] = money
 templates.env.filters["cond"] = lambda v: CONDITION_LABELS.get(v or "", (v or "").replace("_", " "))
 templates.env.globals["currency"] = config.PRICE_CURRENCY
