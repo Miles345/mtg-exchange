@@ -26,7 +26,8 @@
 </form>
 <p class="muted small">Tip: <code>owner:me</code>, <code>-owner:me</code>, <code>(c:u or c:b) t:instant</code>, <code>f:commander id:wub</code>. <a href="/help">All keywords</a></p>
 
-<div id="results">{% include "_results.html" %}</div>
+{# hx-history: htmx's back-button snapshot clones the page, and the clones download every lazy picture. #}
+<div id="results" hx-history="false">{% include "_results.html" %}</div>
 
 {% if not q and scope != 'mine' %}
 <h2>Collections</h2>

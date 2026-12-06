@@ -28,7 +28,7 @@
     {% for r in rows %}
     <figure class="tile">
       <a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">
-        {% if r.image_normal %}<img src="{{ r.image_normal }}" alt="{{ r.display_name }}" loading="lazy">
+        {% if r.image_normal %}<img src="{{ r.image_small or r.image_normal }}"{% if r.image_small %} data-full="{{ r.image_normal }}"{% endif %} alt="{{ r.display_name }}" loading="lazy">
         {% else %}<div class="noimg">{{ r.display_name }}</div>{% endif %}
       </a>
       <span class="qty">{{ r.quantity }}×</span>
