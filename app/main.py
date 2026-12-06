@@ -525,7 +525,7 @@ def admin_create_user(request: Request, username: str = Form(...), password: str
             "INSERT INTO users(username, password_hash, is_admin) VALUES (?, ?, ?)",
             (username.strip(), auth.hash_password(password), 1 if is_admin else 0),
         )
-        flash(request, f"Created {username.strip()}. Send them the password; they can change it under Account.")
+        flash(request, f"Created {username.strip()}. Send them the password; they can change it in the menu under their name.")
     return redirect("/admin")
 
 
