@@ -137,6 +137,33 @@ def parse(data: bytes) -> ParsedCollection:
 def replace_collection(conn, user_id: int, parsed: ParsedCollection) -> None:
     """Replace a user's whole collection with the parsed rows, in one transaction."""
     conn.execute("DELETE FROM collection_items WHERE user_id = ?", (user_id,))
+    _insert(conn, user_id, parsed.items)
+
+
+def _same_card(item) -> tuple:
+    """Entries with equal keys are copies of the same thing, so adding sums their quantities."""
+    card = item["scryfall_id"] or (item["name"].lower(), item["set_code"], item["collector_number"])
+    return (card, item["finish"], item["condition"], item["language"], item["misprint"], item["altered"])
+
+
+def add_to_collection(conn, user_id: int, parsed: ParsedCollection) -> None:
+    """Add the parsed rows to a user's collection, raising the quantity of cards already in it."""
+    conn.execute("BEGIN IMMEDIATE")  # two uploads at once must not read the same starting state
+    existing = {}
+    for row in conn.execute("SELECT * FROM collection_items WHERE user_id = ? ORDER BY id", (user_id,)):
+        existing.setdefault(_same_card(row), row["id"])
+    new = []
+    for item in parsed.items:
+        row_id = existing.get(_same_card(item))
+        if row_id:
+            conn.execute("UPDATE collection_items SET quantity = quantity + ? WHERE id = ?",
+                         (item["quantity"], row_id))
+        else:
+            new.append(item)
+    _insert(conn, user_id, new)
+
+
+def _insert(conn, user_id: int, items: list[dict]) -> None:
     conn.executemany(
         """INSERT INTO collection_items
            (user_id, scryfall_id, name, set_code, set_name, collector_number, finish, rarity,
@@ -144,7 +171,7 @@ def replace_collection(conn, user_id: int, parsed: ParsedCollection) -> None:
            VALUES (:user_id, :scryfall_id, :name, :set_code, :set_name, :collector_number, :finish,
             :rarity, :quantity, :condition, :language, :purchase_price, :purchase_currency,
             :misprint, :altered)""",
-        [{**item, "user_id": user_id} for item in parsed.items],
+        [{**item, "user_id": user_id} for item in items],
     )
     conn.execute(
         "UPDATE users SET collection_updated_at = CURRENT_TIMESTAMP WHERE id = ?", (user_id,)

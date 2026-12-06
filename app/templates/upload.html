@@ -4,10 +4,21 @@
   <h1>Upload your collection</h1>
   <p>Your collection right now: <strong>{{ "{:,}".format(cards) }}</strong> cards in {{ "{:,}".format(entries) }} entries.</p>
   <div class="card-box">
-    <form method="post" action="/upload" enctype="multipart/form-data" class="stack">
+    <form method="post" action="/upload" enctype="multipart/form-data" class="stack"
+          onsubmit="const b = this.querySelector('button'); b.disabled = true; setTimeout(() => b.disabled = false, 8000)">
       <label>ManaBox CSV export <input type="file" name="file" accept=".csv,text/csv" required></label>
-      <p class="warn small">Uploading <strong>replaces your whole collection</strong> with the contents of this file.</p>
-      <button>Upload and replace</button>
+      {% if entries %}
+      <fieldset class="choice">
+        <legend>What should happen to your current collection?</legend>
+        <label class="check"><input type="radio" name="mode" value="add" required>
+          <span><strong>Add to it</strong><br><span class="muted small">Keeps your cards and adds the ones in this file. If you already have a card, the quantities are added together.</span></span></label>
+        <label class="check"><input type="radio" name="mode" value="replace" required>
+          <span><strong>Overwrite it</strong><br><span class="muted small">Deletes your current cards and keeps only the ones in this file.</span></span></label>
+      </fieldset>
+      {% else %}
+      <input type="hidden" name="mode" value="add">
+      {% endif %}
+      <button>Upload</button>
     </form>
   </div>
   <h2>How to export from ManaBox</h2>

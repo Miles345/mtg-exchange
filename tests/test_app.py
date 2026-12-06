@@ -20,9 +20,9 @@ def test_full_flow(client):
     assert "alex" in client.get("/admin").text
 
     # Upload replaces the collection.
-    r = client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    r = client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     assert "Collection replaced: 6 entries, 12 cards" in r.text
-    client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     r = client.get("/", params={"q": "owner:max"})
     assert "6 entries, 12 cards" in r.text
 
@@ -80,7 +80,7 @@ def test_other_users_cannot_see_want_list(client):
 
 def test_all_pages_render(client):
     client.post("/setup", data={"username": "max", "password": "secret123"})
-    client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     for path in ["/", "/?q=bolt", "/?scope=friends", "/?q=c:u&view=list&sort=price", "/help", "/upload",
                  "/account", "/admin", "/wants", "/wants/new", "/u/max"]:
         r = client.get(path)

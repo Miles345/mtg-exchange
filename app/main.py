@@ -266,8 +266,11 @@ def upload_form(request: Request, user=Depends(current_user), conn=Depends(get_c
 
 
 @app.post("/upload")
-async def upload(request: Request, file: UploadFile = File(...), user=Depends(current_user),
-                 conn=Depends(get_conn)):
+async def upload(request: Request, file: UploadFile = File(...), mode: str = Form(""),
+                 user=Depends(current_user), conn=Depends(get_conn)):
+    if mode not in ("add", "replace"):
+        flash(request, "Choose whether to add to your collection or replace it.", "error")
+        return redirect("/upload")
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         flash(request, "That file is too big (limit 30 MB).", "error")
@@ -277,7 +280,10 @@ async def upload(request: Request, file: UploadFile = File(...), user=Depends(cu
     except manabox.CsvError as exc:
         flash(request, str(exc), "error")
         return redirect("/upload")
-    manabox.replace_collection(conn, user["id"], parsed)
+    if mode == "add":
+        manabox.add_to_collection(conn, user["id"], parsed)
+    else:
+        manabox.replace_collection(conn, user["id"], parsed)
     conn.commit()
     missing = conn.execute(
         """SELECT COUNT(*) FROM collection_items ci LEFT JOIN cards c ON c.id = ci.scryfall_id
@@ -286,6 +292,10 @@ async def upload(request: Request, file: UploadFile = File(...), user=Depends(cu
     if missing and config.SCRYFALL_SYNC_ENABLED:
         scryfall.run_in_background(scryfall.fetch_missing)
     msg = f"Collection replaced: {len(parsed.items):,} entries, {parsed.total_cards:,} cards."
+    if mode == "add":
+        total = conn.execute("SELECT SUM(quantity) FROM collection_items WHERE user_id = ?",
+                             (user["id"],)).fetchone()[0]
+        msg = f"Added {parsed.total_cards:,} cards. Your collection now has {total:,}."
     if parsed.skipped:
         msg += f" Skipped {len(parsed.skipped)} unreadable line(s): " + "; ".join(parsed.skipped[:5])
     flash(request, msg)

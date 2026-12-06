@@ -91,3 +91,7 @@ details { margin-top: 20px; }
 .exchange-group h3 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 8px 0; }
 .thumb { width: 40px; border-radius: 3px; display: block; }
 td.bad { color: var(--bad); }
+
+/* Upload: add or overwrite */
+.choice { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+.stack .choice label.check { flex-direction: row; align-items: flex-start; gap: 10px; }

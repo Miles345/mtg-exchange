@@ -14,7 +14,7 @@ def _item_id(client, name):
 def test_mark_from_search_and_exchange(client):
     client.post("/setup", data={"username": "max", "password": "secret123"})
     client.post("/admin/users", data={"username": "alex", "password": "password1"})
-    client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     bolt = _item_id(client, "Lightning Bolt")
 
     # Max sees no Want button on his own cards.
@@ -44,7 +44,7 @@ def test_mark_from_search_and_exchange(client):
     assert '<span class="badge">' not in client.get("/").text  # seen now
 
     # Re-uploading keeps the mark (keyed on the printing, not the row id).
-    client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     assert "Lightning Bolt" in client.get("/exchange").text
 
     # Clearing after the trade removes it for both.
@@ -54,7 +54,7 @@ def test_mark_from_search_and_exchange(client):
 
 def test_cannot_mark_own_card(client):
     client.post("/setup", data={"username": "max", "password": "secret123"})
-    client.post("/upload", files={"file": ("c.csv", CSV, "text/csv")})
+    client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     bolt = _item_id(client, "Lightning Bolt")
     r = client.post(f"/marks/{bolt}", data={"quantity": "1"}, headers={"HX-Request": "true"})
     assert r.text == ""
