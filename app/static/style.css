@@ -66,8 +66,8 @@ label.check { flex-direction: row; display: flex; gap: 6px; align-items: center;
 .tile img { width: 100%; border-radius: 4.75% / 3.5%; display: block; aspect-ratio: 488 / 680; background: var(--panel2); }
 .tile .noimg { aspect-ratio: 488 / 680; display: flex; align-items: center; justify-content: center; text-align: center;
   background: var(--panel2); border-radius: 8px; padding: 12px; color: var(--muted); }
-.tile .qty { position: absolute; top: 14px; left: 14px; background: rgba(0,0,0,.8); padding: 1px 7px; border-radius: 6px; font-weight: 700; }
-.tile .foilmark { position: absolute; top: 14px; right: 14px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+.tile .qty { position: absolute; top: 8px; margin-top: 17%; left: 14px; background: rgba(0,0,0,.8); padding: 1px 7px; border-radius: 6px; font-weight: 700; }
+.tile .foilmark { position: absolute; top: 8px; margin-top: 17%; right: 14px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 700; }
 .tile figcaption { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
 .tile figcaption strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .row { display: flex; justify-content: space-between; font-size: 13px; }
