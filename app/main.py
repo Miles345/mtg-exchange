@@ -41,6 +41,7 @@ templates = Jinja2Templates(directory=BASE / "templates")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 MAX_UPLOAD_BYTES = 30 * 1024 * 1024
 MAX_LIST_BYTES = 5 * 1024 * 1024
+MAX_COPIES = 9999
 CONDITION_LABELS = {
     "mint": "M", "near_mint": "NM", "excellent": "EX", "good": "GD",
     "light_played": "LP", "played": "PL", "poor": "PO",
@@ -62,6 +63,7 @@ templates.env.globals["asset"] = asset
 templates.env.filters["money"] = money
 templates.env.filters["cond"] = lambda v: CONDITION_LABELS.get(v or "", (v or "").replace("_", " "))
 templates.env.globals["currency"] = config.PRICE_CURRENCY
+templates.env.globals["max_copies"] = MAX_COPIES
 
 
 # --- helpers ---------------------------------------------------------------
@@ -301,6 +303,32 @@ async def upload(request: Request, file: UploadFile = File(...), mode: str = For
         msg += f" Skipped {len(parsed.skipped)} unreadable line(s): " + "; ".join(parsed.skipped[:5])
     flash(request, msg)
     return redirect("/?" + urlencode({"q": "owner:me"}))
+
+
+# --- editing your own collection --------------------------------------------
+
+
+@app.post("/collection/{item_id}")
+def edit_quantity(request: Request, item_id: int, quantity: int = Form(...),
+                  user=Depends(current_user), conn=Depends(get_conn)):
+    if not 1 <= quantity <= MAX_COPIES:
+        return Response(status_code=422)
+    changed = conn.execute("UPDATE collection_items SET quantity = ? WHERE id = ? AND user_id = ?",
+                           (quantity, item_id, user["id"])).rowcount
+    conn.commit()
+    if not request.headers.get("HX-Request"):
+        return redirect("/?scope=mine")
+    # The entry is gone if an upload in another tab replaced it.
+    return Response(status_code=204) if changed else Response(headers={"HX-Refresh": "true"})
+
+
+@app.post("/collection/{item_id}/remove")
+def remove_card(request: Request, item_id: int, user=Depends(current_user), conn=Depends(get_conn)):
+    removed = conn.execute("DELETE FROM collection_items WHERE id = ? AND user_id = ?", (item_id, user["id"])).rowcount
+    conn.commit()
+    if not request.headers.get("HX-Request"):
+        return redirect("/?scope=mine")
+    return HTMLResponse("") if removed else Response(headers={"HX-Refresh": "true"})
 
 
 # --- exchange (cards marked from search or a checked list) -----------------------------------
