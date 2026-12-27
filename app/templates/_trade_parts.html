@@ -1,0 +1,24 @@
+{# Shared by the exchange page and the trade page. #}
+{% macro card_cells(i) %}
+  <td class="thumb-cell">{% if i.image_small %}<img class="thumb" src="{{ i.image_small }}" alt="" loading="lazy">{% endif %}</td>
+  <td>{% if i.scryfall_uri %}<a href="{{ i.scryfall_uri }}" target="_blank" rel="noopener">{{ i.display_name }}</a>{% else %}{{ i.display_name }}{% endif %}
+    <div class="muted small">{{ (i.set_code or '') | upper }} #{{ i.collector_number or '?' }}{% if i.finish != 'nonfoil' %} <span class="tag foil">{{ i.finish }}</span>{% endif %}</div>
+    {{ caller() }}</td>
+{% endmacro %}
+
+{% macro balance(get, give, other) %}
+{% set diff = (get.value - give.value) | round(2) %}
+{% set unpriced = get.unpriced + give.unpriced %}
+<div class="balance" data-symbol="{{ currency_symbol }}" data-other="{{ other }}">
+  <span>You get <strong data-total="get">{{ get.value | money }}</strong></span>
+  <span>{{ other }} gets <strong data-total="give">{{ give.value | money }}</strong></span>
+  <span class="diff">{% if diff == 0 %}Even trade{% elif diff > 0 %}You get {{ diff | money }} more{% else %}{{ other }} gets {{ -diff | money }} more{% endif %}</span>
+  {% if unpriced %}<span class="muted small">{{ unpriced }} card{{ ' has' if unpriced == 1 else 's have' }} no price</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro status(t) %}
+{%- if t.status == 'proposed' %}{{ 'Waiting for ' ~ t.other if t.i_proposed else 'Your answer needed' }}
+{%- elif t.status == 'accepted' %}Accepted, swap the cards
+{%- else %}{{ t.status | capitalize }}{% endif -%}
+{% endmacro %}

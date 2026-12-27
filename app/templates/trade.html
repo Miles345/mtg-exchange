@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_trade_parts.html" import card_cells, balance, status %}
+{% block title %}Trade with {{ t.other }} - MTG Exchange{% endblock %}
+{% set open = t.status in ('proposed', 'accepted') %}
+
+{% macro copy_label(c) %}{{ (c.condition | cond) or 'Unknown condition' }}{% if c.language %} {{ c.language | upper }}{% endif %}{% if c.altered %}, altered{% endif %}{% if c.misprint %}, misprint{% endif %}{% endmacro %}
+
+{% macro half(side) %}
+{% set mine = side == 'give' %}
+<div class="half">
+  <h3>{{ t.other ~ ' gets' if mine else 'You get' }}</h3>
+  {% if t[side].rows %}
+  <table class="table">
+    <thead><tr><th></th><th>Card</th><th class="num">Copies</th><th class="num">Price</th></tr></thead>
+    <tbody>
+    {% for i in t[side].rows %}
+      <tr>
+        {% call card_cells(i) %}
+          {% if open %}
+            {% if i.short %}<div class="bad small">{{ 'You don’t' if mine else t.other ~ ' doesn’t' }} have enough copies any more</div>
+            {% elif mine and i.copies | length > 1 %}
+            <form method="post" action="/exchange/trades/{{ t.id }}/copies/{{ i.id }}" class="copies">
+              <span class="small">Which {{ 'copy' if i.quantity == 1 else 'copies' }} do you hand over?</span>
+              {% for c in i.copies %}
+              <label class="small"><input type="hidden" name="kind" value="{{ c.token }}">
+                <input type="number" name="quantity" min="0" max="{{ [c.have, i.quantity] | min }}" value="{{ c.take }}" class="mark-qty" autocomplete="off">
+                {{ copy_label(c) }} <span class="muted">of {{ c.have }}</span></label>
+              {% endfor %}
+              <button class="want-btn">Save copies</button>
+            </form>
+            {% else %}
+            <div class="small">{% for c in i.copies if c.take %}{{ c.take }}× {{ copy_label(c) }}{{ ', ' if not loop.last }}{% endfor %}</div>
+            {% endif %}
+            {% if mine and i.rivals %}<div class="warn small">Also wanted by {{ i.rivals | join(', ') }}, and you don't have enough for everyone</div>{% endif %}
+          {% endif %}
+        {% endcall %}
+        <td class="num">{{ i.quantity }}</td>
+        <td class="num">{{ i.price | money }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Nothing</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro action(name, label, confirm='', danger=False) %}
+<form method="post" action="/exchange/trades/{{ t.id }}/{{ name }}"{% if confirm %} onsubmit="return confirm({{ confirm | tojson | forceescape }})"{% endif %}>
+  <button{% if danger %} class="danger"{% endif %}>{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+<p class="small"><a href="/exchange">← Exchange</a></p>
+<h1>Trade with {{ t.other }} <span class="tag status-{{ t.status }}">{{ status(t) }}</span></h1>
+<p class="muted">
+  {% if t.status == 'proposed' and t.i_proposed %}{{ t.other }} has to accept this trade before you swap the cards.
+  {% elif t.status == 'proposed' %}{{ t.other }} proposed this trade. Nothing moves until you accept and the cards are swapped.
+  {% elif t.status == 'accepted' %}Swap the cards, then one of you presses Trade done. That moves them between your collections.
+  {% elif t.status == 'done' %}The cards moved between your collections on {{ t.updated_at[:10] }}.
+  {% else %}No cards were moved.{% endif %}
+</p>
+<section class="card-box">
+  <div class="two-col">{{ half('get') }}{{ half('give') }}</div>
+  <div class="trade-bar">
+    {{ balance(t['get'], t['give'], t.other) }}
+    <div class="inline-form">
+    {% if t.status == 'proposed' and not t.i_proposed %}
+      {{ action('accept', 'Accept') }}{{ action('decline', 'Decline', danger=True) }}
+    {% elif t.status == 'proposed' %}
+      {{ action('cancel', 'Cancel trade', danger=True) }}
+    {% elif t.status == 'accepted' %}
+      {{ action('done', 'Trade done', 'Have you swapped the cards? This moves them between both collections and can\'t be undone.') }}
+      {{ action('cancel', 'Cancel trade', 'Cancel this trade? No cards are moved.', danger=True) }}
+    {% endif %}
+    </div>
+  </div>
+</section>
+<p class="muted small">Prices are from {{ t.created_at[:10] }}, when the trade was proposed.
+  {% if open or t.status == 'done' %}Change your collection in ManaBox after a trade too, or your next upload with "Overwrite it" brings the old cards back.{% endif %}</p>
+{% endblock %}

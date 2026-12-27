@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, config, db, exchange, manabox, scryfall, search, wants
+from . import auth, config, db, exchange, manabox, scryfall, search, trades, wants
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -62,6 +62,7 @@ templates.env.globals["asset"] = asset
 templates.env.filters["money"] = money
 templates.env.filters["cond"] = lambda v: CONDITION_LABELS.get(v or "", (v or "").replace("_", " "))
 templates.env.globals["currency"] = config.PRICE_CURRENCY
+templates.env.globals["currency_symbol"] = config.CURRENCY_SYMBOL
 
 
 # --- helpers ---------------------------------------------------------------
@@ -97,7 +98,7 @@ def current_user(request: Request, conn=Depends(get_conn)):
         request.session.clear()
         raise LoginRequired()
     request.state.user = user
-    request.state.exchange_new = exchange.unseen_count(conn, user["id"])
+    request.state.exchange_new = exchange.unseen_count(conn, user["id"]) + trades.waiting_count(conn, user["id"])
     return user
 
 
@@ -216,7 +217,7 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
     elif scope == "mine":
         extra = search.Clause("ci.user_id = ?", [user["id"]])
     ctx = {"q": q, "scope": scope, "sort": sort, "page": page, "view": view, "error": None,
-           "rows": [], "marked": {}, "total": 0, "total_cards": 0, "per_page": 60}
+           "rows": [], "marked": {}, "stocks": {}, "total": 0, "total_cards": 0, "per_page": 60}
     if not q.strip() and scope in ("all", "friends"):
         return ctx
     try:
@@ -229,7 +230,9 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
         ctx["error"] = "Couldn't run that search."
         return ctx
     params = {"q": q, "scope": scope, "sort": sort, "view": view}
-    ctx.update(rows=rows, marked=exchange.marked_for(conn, user["id"], rows), total=total, total_cards=total_cards,
+    stock = exchange.stock_for(conn, rows)
+    ctx.update(rows=rows, marked=exchange.marked_for(conn, user["id"], rows),
+               stocks={r["id"]: stock[exchange.stock_key(r)] for r in rows}, total=total, total_cards=total_cards,
                prev_url="/?" + urlencode({**params, "page": page - 1}) if page > 1 else None,
                next_url="/?" + urlencode({**params, "page": page + 1}) if page * 60 < total else None)
     return ctx
@@ -314,22 +317,39 @@ def mark_card(request: Request, item_id: int, quantity: int = Form(1), want_qty:
         return redirect(request.headers.get("referer") or "/exchange")
     if not result:
         return HTMLResponse("")
-    item, qty = result
-    return render(request, "_mark.html", r=item, mark_qty=qty, want_qty=want_qty)
+    item, qty, stock = result
+    return render(request, "_mark.html", r=item, mark_qty=qty, want_qty=want_qty, stock=stock)
+
+
+@app.post("/keeps/{item_id}", response_class=HTMLResponse)
+def keep_card(request: Request, item_id: int, quantity: int = Form(...),
+              user=Depends(current_user), conn=Depends(get_conn)):
+    result = exchange.set_keep(conn, user["id"], item_id, quantity)
+    if not request.headers.get("HX-Request"):
+        return redirect("/?scope=mine")
+    if not result:
+        return HTMLResponse("")
+    item, stock = result
+    return render(request, "_keep.html", r=item, stock=stock)
 
 
 @app.get("/exchange", response_class=HTMLResponse)
 def exchange_page(request: Request, user=Depends(current_user), conn=Depends(get_conn)):
-    from_me, i_want = exchange.overview(conn, user["id"])
+    open_trades, past_trades = trades.for_user(conn, user["id"])
+    groups = exchange.overview(conn, user["id"])
     conn.execute("UPDATE marks SET seen_by_owner = 1 WHERE owner_id = ? AND seen_by_owner = 0", (user["id"],))
-    request.state.exchange_new = 0
-    return render(request, "exchange.html", from_me=from_me, i_want=i_want)
+    trades.mark_seen(conn, user["id"])
+    conn.commit()
+    request.state.exchange_new = trades.waiting_count(conn, user["id"])
+    return render(request, "exchange.html", groups=groups, open_trades=open_trades, past_trades=past_trades,
+                  trade_with={t["other_id"]: t for t in open_trades})
 
 
 @app.post("/exchange/{mark_id}/remove")
 def exchange_remove(request: Request, mark_id: int, user=Depends(current_user), conn=Depends(get_conn)):
     conn.execute("DELETE FROM marks WHERE id = ? AND (wanter_id = ? OR owner_id = ?)",
                  (mark_id, user["id"], user["id"]))
+    conn.commit()
     return redirect("/exchange")
 
 
@@ -340,8 +360,75 @@ def exchange_clear(request: Request, other_id: int, side: str = Form(...), user=
         conn.execute("DELETE FROM marks WHERE owner_id = ? AND wanter_id = ?", (user["id"], other_id))
     else:
         conn.execute("DELETE FROM marks WHERE wanter_id = ? AND owner_id = ?", (user["id"], other_id))
+    conn.commit()
     flash(request, "Cleared.")
     return redirect("/exchange")
+
+
+# --- trades ----------------------------------------------------------------
+
+
+@app.post("/exchange/trades")
+def trade_propose(request: Request, other_id: int = Form(...), mark_id: list[int] = Form([]),
+                  quantity: list[str] = Form([]), user=Depends(current_user), conn=Depends(get_conn)):
+    wanted = {m: int(q) for m, q in zip(mark_id, quantity) if q.strip().isdecimal() and int(q) > 0}
+    try:
+        trade_id = trades.propose(conn, user["id"], other_id, wanted)
+        conn.commit()
+    except trades.TradeError as exc:
+        conn.rollback()
+        flash(request, str(exc), "error")
+        return redirect("/exchange")
+    flash(request, "Trade proposed. Your friend sees it on their Exchange page.")
+    return redirect(f"/exchange/trades/{trade_id}")
+
+
+@app.get("/exchange/trades/{trade_id}", response_class=HTMLResponse)
+def trade_page(request: Request, trade_id: int, user=Depends(current_user), conn=Depends(get_conn)):
+    trade = trades.get(conn, trade_id, user["id"])
+    if not trade:
+        flash(request, "That trade doesn't exist.", "error")
+        return redirect("/exchange")
+    trades.mark_seen(conn, user["id"], trade_id)
+    conn.commit()
+    request.state.exchange_new = exchange.unseen_count(conn, user["id"]) + trades.waiting_count(conn, user["id"])
+    return render(request, "trade.html", t=trade)
+
+
+TRADE_MESSAGES = {
+    "accept": "Trade accepted. Press Trade done once you have swapped the cards.",
+    "decline": "Trade declined.",
+    "cancel": "Trade cancelled. No cards were moved.",
+    "done": "Trade done. The cards have moved between both collections. Remember to change them in ManaBox too.",
+}
+
+
+@app.post("/exchange/trades/{trade_id}/copies/{item_id}")
+def trade_copies(request: Request, trade_id: int, item_id: int, kind: list[str] = Form([]),
+                 quantity: list[str] = Form([]), user=Depends(current_user), conn=Depends(get_conn)):
+    picks = {c: int(q) for c, q in zip(kind, quantity) if q.strip().isdecimal() and int(q) > 0}
+    try:
+        trades.pick_copies(conn, trade_id, item_id, user["id"], picks)
+        conn.commit()
+        flash(request, "Copies saved.")
+    except trades.TradeError as exc:
+        conn.rollback()
+        flash(request, str(exc), "error")
+    return redirect(f"/exchange/trades/{trade_id}")
+
+
+@app.post("/exchange/trades/{trade_id}/{action}")
+def trade_action(request: Request, trade_id: int, action: str, user=Depends(current_user), conn=Depends(get_conn)):
+    if action not in TRADE_MESSAGES:
+        return redirect("/exchange")
+    try:
+        trades.act(conn, trade_id, user["id"], action)
+        conn.commit()
+        flash(request, TRADE_MESSAGES[action])
+    except trades.TradeError as exc:
+        conn.rollback()
+        flash(request, str(exc), "error")
+    return redirect(f"/exchange/trades/{trade_id}")
 
 
 # --- wants (check a card list against everyone's collections) ---------------

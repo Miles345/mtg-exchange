@@ -13,7 +13,12 @@ collections (ManaBox CSV exports) and search each other's cards with Scryfall-st
   such as non-English cards, are fetched in batches of 75 through `/cards/collection`.
 - **Want lists.** Upload or paste a list of cards you want. The site checks your own and your friends' collections,
   shows what you already have, who has the rest and what is missing, and adds cards to your wants from a friend.
-- **Exchange.** Everyone sees which of their cards friends want, and what they want themselves.
+- **Exchange.** For each friend, what you want from them stands next to what they want from you, with the price
+  difference. A card that more friends want than there are copies gets a warning.
+- **Trades.** One friend proposes a trade and the other accepts or declines. Once the cards are swapped, either presses
+  **Trade done** and the cards move between both collections. The owner can pick which copies (condition, language) go.
+- **Not for trade.** Keep some or all copies of a card. Friends still find them but can't request them.
+  `is:kept owner:me` lists yours.
 
 Stack: Python 3.12, FastAPI, Jinja2 templates with htmx, SQLite. One Docker container.
 
@@ -61,6 +66,9 @@ The container runs as an unprivileged user (uid 1000) and hands `./data` to that
 ## Exporting from ManaBox
 
 In ManaBox, open your collection, choose **Export → CSV**, and upload the file on the **Upload** page.
+After a trade, change your collection in ManaBox too. Otherwise the next upload with **Overwrite it** brings back
+the cards you traded away.
+
 The parser reads ManaBox's columns (`Name`, `Set code`, `Collector number`, `Foil`, `Quantity`, `Scryfall ID`,
 `Condition`, `Language`, …) and ignores the rest.
 
@@ -80,7 +88,8 @@ Code map:
 - `app/manabox.py` ManaBox CSV import
 - `app/scryfall.py` bulk data sync and missing-card lookup
 - `app/wants.py` want-list parsing and matching
-- `app/exchange.py` cards marked as wanted from a friend
+- `app/exchange.py` cards marked as wanted from a friend or not for trade, and what is left to trade
+- `app/trades.py` proposing, answering and finishing trades
 - `app/templates/` Jinja2 + htmx templates
 
 Card data and images are provided by [Scryfall](https://scryfall.com). This project isn't affiliated with

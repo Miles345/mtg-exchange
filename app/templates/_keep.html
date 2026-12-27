@@ -1,0 +1,14 @@
+<div class="mark{{ ' kept' if stock.kept }}" id="keep-{{ r.id }}">
+  {% if stock.kept %}
+    <label title="Copies that friends can't request">Keep
+      <input type="number" name="quantity" min="0" max="{{ stock.owned }}" value="{{ stock.kept }}" class="mark-qty"
+             hx-post="/keeps/{{ r.id }}" hx-trigger="change" hx-target="#keep-{{ r.id }}" hx-swap="outerHTML">
+      <span class="muted small">of {{ stock.owned }}</span>
+    </label>
+    <button type="button" class="link" title="Offer all copies for trade" aria-label="Offer all copies for trade"
+            hx-post="/keeps/{{ r.id }}" hx-vals='{"quantity": 0}' hx-target="#keep-{{ r.id }}" hx-swap="outerHTML">&times;</button>
+  {% else %}
+    <button type="button" class="want-btn" title="Friends still see the card but can't request it"
+            hx-post="/keeps/{{ r.id }}" hx-vals='{"quantity": {{ stock.owned }}}' hx-target="#keep-{{ r.id }}" hx-swap="outerHTML">Not for trade</button>
+  {% endif %}
+</div>

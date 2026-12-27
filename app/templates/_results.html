@@ -18,7 +18,7 @@
         <td class="num">{{ r.quantity }}</td>
         <td><a href="/u/{{ r.owner }}">{{ r.owner }}</a></td>
         <td class="num">{{ r.price | money }}</td>
-        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% endif %}</td>
+        <td>{% with stock = stocks[r.id] %}{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_keep.html" %}{% endif %}{% endwith %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -37,7 +37,7 @@
         <strong>{{ r.display_name }}</strong>
         <span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span>
         <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
-        {% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% endif %}
+        {% with stock = stocks[r.id] %}{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_keep.html" %}{% endif %}{% endwith %}
       </figcaption>
     </figure>
     {% endfor %}

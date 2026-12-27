@@ -1,46 +1,95 @@
 {% extends "base.html" %}
+{% from "_trade_parts.html" import card_cells, balance, status %}
 {% block title %}Exchange - MTG Exchange{% endblock %}
 {% block content %}
 <h1>Exchange</h1>
 <p class="muted">Mark cards with <strong>+ Want</strong> in the search results, or <a href="/wants">upload a want list</a>. They show up here for you and for the card's owner.
   <a href="/?q=-owner%3Ame">Browse friends' cards</a></p>
 
-{% macro group_table(g, side) %}
-<section class="exchange-group">
+{% macro trade_list(trades) %}
+<ul class="trade-list">
+  {% for t in trades %}
+  <li><a href="/exchange/trades/{{ t.id }}">
+    <strong>Trade with {{ t.other }}</strong>
+    <span class="tag status-{{ t.status }}">{{ status(t) }}</span>
+    {% if t.notify_id == user.id %}<span class="badge">new</span>{% endif %}
+    <span class="muted small">You get {{ t['get'].cards }} for {{ t['get'].value | money }}, {{ t.other }} gets {{ t['give'].cards }} for {{ t['give'].value | money }} &middot; {{ t.updated_at[:10] }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% if open_trades %}
+<h2>Open trades</h2>
+{{ trade_list(open_trades) }}
+{% endif %}
+
+{% macro half(g, side, trade) %}
+{% set mine = side == 'give' %}
+{% set s = g[side] %}
+<div class="half">
   <div class="heading-row">
-    <h3>{% if side == 'from_me' %}{{ g.user }} wants from you{% else %}From {{ g.user }}{% endif %}
-      <span class="muted small">{{ g.cards }} card{{ '' if g.cards == 1 else 's' }} &middot; {{ g.value | money }}</span>
-      {% if side == 'from_me' and g.new %}<span class="badge">{{ g.new }} new</span>{% endif %}
-    </h3>
-    <form method="post" action="/exchange/clear/{{ g.user_id }}" onsubmit="return confirm('Clear all of these marks? Do this once the trade is done.')">
-      <input type="hidden" name="side" value="{{ side }}">
-      <button class="danger">Clear all</button>
+    <h3>{% if mine %}{{ g.user }} wants from you{% else %}From {{ g.user }}{% endif %}</h3>
+    {% if s.rows %}
+    <form method="post" action="/exchange/clear/{{ g.user_id }}" onsubmit="return confirm('Remove all of these wants? No cards are moved.')">
+      <input type="hidden" name="side" value="{{ 'from_me' if mine else 'i_want' }}">
+      <button class="link muted small">Clear all</button>
     </form>
+    {% endif %}
   </div>
+  {% if s.rows %}
   <table class="table">
-    <thead><tr><th></th><th>Card</th><th>Set</th><th>Finish</th><th class="num">Wanted</th><th class="num">{{ 'You have' if side == 'from_me' else g.user ~ ' has' }}</th><th class="num">Price</th><th></th></tr></thead>
+    <thead><tr><th></th><th>Card</th><th class="num">{{ 'Wanted' if trade else 'Trade' }}</th><th class="num">Price</th><th></th></tr></thead>
     <tbody>
-    {% for m in g['items'] %}
-      <tr class="{{ 'unseen' if side == 'from_me' and not m.seen_by_owner }}">
-        <td>{% if m.image_small %}<img class="thumb" src="{{ m.image_small }}" alt="" loading="lazy">{% endif %}</td>
-        <td><a href="{{ m.scryfall_uri or '#' }}" target="_blank" rel="noopener">{{ m.display_name }}</a></td>
-        <td>{{ (m.set_code or '') | upper }} #{{ m.collector_number or '?' }}</td>
-        <td>{% if m.finish != 'nonfoil' %}<span class="tag foil">{{ m.finish }}</span>{% endif %}</td>
-        <td class="num">{{ m.quantity }}</td>
-        <td class="num {{ 'bad' if m.have < m.quantity }}">{{ m.have }}{% if m.have == 0 %} <span class="small">(gone)</span>{% endif %}</td>
+    {% for m in s.rows %}
+      <tr class="{{ 'unseen' if mine and not m.seen_by_owner }}">
+        {% call card_cells(m) %}
+          {% if m.can < m.quantity %}<div class="bad small">{{ m.stock.limits }}</div>{% endif %}
+          {% if m.rivals %}<div class="warn small">Also wanted by {{ m.rivals | join(', ') }}, only {{ m.stock.free }} to trade</div>{% endif %}
+        {% endcall %}
+        <td class="num">
+          {% if trade %}{{ m.quantity }}{% else %}
+          <input type="hidden" name="mark_id" value="{{ m.id }}" form="propose-{{ g.user_id }}">
+          <input type="number" name="quantity" min="0" max="{{ m.can }}" value="{{ m.can }}" class="mark-qty" form="propose-{{ g.user_id }}"
+                 data-side="{{ side }}" data-price="{{ m.price or 0 }}" aria-label="Copies of {{ m.display_name }} in the trade" autocomplete="off">
+          <div class="muted small">of {{ m.quantity }}</div>{% endif %}
+        </td>
         <td class="num">{{ m.price | money }}</td>
-        <td><form method="post" action="/exchange/{{ m.id }}/remove" class="inline"><button class="link" title="Remove">&times;</button></form></td>
+        <td><form method="post" action="/exchange/{{ m.id }}/remove" class="inline"><button class="link" title="Remove this want" aria-label="Remove {{ m.display_name }}">&times;</button></form></td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-</section>
+  {% elif mine %}<p class="muted">{{ g.user }} hasn't marked any of your cards.</p>
+  {% else %}<p class="muted">You haven't marked any of {{ g.user }}'s cards. <a href="/u/{{ g.user }}">Browse them</a></p>{% endif %}
+</div>
 {% endmacro %}
 
-<h2>Wanted from you</h2>
-{% for g in from_me %}{{ group_table(g, 'from_me') }}{% else %}<p class="muted">Nobody has marked any of your cards yet.</p>{% endfor %}
+<h2>Wants, friend by friend</h2>
+{% for g in groups %}
+{% set trade = trade_with.get(g.user_id) %}
+<section class="exchange-group card-box" data-trade>
+  <h3>You and {{ g.user }}{% if g.new %} <span class="badge">{{ g.new }} new</span>{% endif %}</h3>
+  <div class="two-col">{{ half(g, 'get', trade) }}{{ half(g, 'give', trade) }}</div>
+  <div class="trade-bar">
+    {{ balance(g['get'], g['give'], g.user) }}
+    {% if trade %}
+    <a class="button" href="/exchange/trades/{{ trade.id }}">See open trade</a>
+    {% else %}
+    <form method="post" action="/exchange/trades" id="propose-{{ g.user_id }}">
+      <input type="hidden" name="other_id" value="{{ g.user_id }}">
+      <button{{ ' disabled' if not g['get'].cards + g['give'].cards }}>Propose trade</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% else %}
+<p class="muted">Nobody has marked any of your cards yet, and you haven't marked any of theirs. Search for cards and press <strong>+ Want</strong>, or <a href="/wants">upload a want list</a>.</p>
+{% endfor %}
+{% if groups %}<p class="muted small">Set a card to 0 to leave it out of the trade. Prices are daily estimates.</p>{% endif %}
 
-<h2>You want</h2>
-{% for g in i_want %}{{ group_table(g, 'i_want') }}{% else %}<p class="muted">You haven't marked any cards yet. Search for cards and press <strong>+ Want</strong>, or <a href="/wants">upload a want list</a>.</p>{% endfor %}
-
+{% if past_trades %}
+<h2>Past trades</h2>
+{{ trade_list(past_trades) }}
+{% endif %}
 {% endblock %}
