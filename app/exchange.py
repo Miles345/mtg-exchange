@@ -1,4 +1,4 @@
-"""Marks: cards a player wants from another player's collection, set while browsing search results."""
+"""Marks: cards a player wants from another player's collection, set from search results or a checked card list."""
 from . import config, search
 
 # The same printing keeps this key across collection uploads.
@@ -31,7 +31,12 @@ def set_mark(conn, wanter_id: int, item_id: int, quantity: int):
     if not item or item["user_id"] == wanter_id:
         return None
     key = card_key(item)
-    quantity = max(0, min(quantity, item["quantity"]))
+    # A mark covers every copy of this printing and finish, whatever row (condition, language) it sits in.
+    owned = conn.execute(
+        f"SELECT SUM(ci.quantity) FROM collection_items ci WHERE ci.user_id = ? AND ci.finish = ? AND {KEY_SQL} = ?",
+        (item["user_id"], item["finish"], key)).fetchone()[0]
+    item = {**dict(item), "quantity": owned}
+    quantity = max(0, min(quantity, owned))
     if quantity == 0:
         conn.execute("DELETE FROM marks WHERE wanter_id = ? AND owner_id = ? AND card_key = ? AND finish = ?",
                      (wanter_id, item["user_id"], key, item["finish"]))

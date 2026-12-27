@@ -1,26 +1,21 @@
 {% extends "base.html" %}
+{% block title %}Want list - MTG Exchange{% endblock %}
 {% block content %}
-<div class="heading-row"><h1>Want lists</h1><a class="button" href="/wants/new">New want list</a></div>
-{% macro list_table(lists, who) %}
-<table class="table">
-  <thead><tr><th>Title</th><th>{{ who }}</th><th class="num">Cards</th><th>Status</th><th>Updated</th></tr></thead>
-  <tbody>
-  {% for w in lists %}
-  <tr class="{{ 'unseen' if who == 'From' and not w.seen_by_recipient }}">
-    <td><a href="/wants/{{ w.id }}">{{ w.title }}</a></td>
-    <td>{{ w.from_name if who == 'From' else w.to_name }}</td>
-    <td class="num">{{ w.card_count }}</td>
-    <td><span class="status {{ w.status }}">{{ want_statuses[w.status] }}</span></td>
-    <td>{{ w.updated_at }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="5" class="muted">Nothing here yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endmacro %}
-<h2>Received</h2>
-{{ list_table(received, 'From') }}
-<h2>Sent</h2>
-{{ list_table(sent, 'To') }}
+<section class="narrow">
+  <h1>Check a want list</h1>
+  <p class="muted">Your list is checked against your own collection and your friends'. You see who has what and what is
+    missing, and can add cards to your wants from a friend.</p>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  <form method="post" action="/wants" enctype="multipart/form-data" class="card-box stack">
+    <label>Upload a list (text file or ManaBox CSV)
+      <input type="file" name="file" accept=".txt,.csv,.dec,text/plain,text/csv"></label>
+    <span class="or">or paste it, one card per line</span>
+    <label><span class="muted small">Cards</span>
+      <textarea name="cards" rows="12" placeholder="4 Lightning Bolt
+1x Sol Ring (C21) 263
+Counterspell">{{ cards }}</textarea></label>
+    <button>Check list</button>
+  </form>
+  <p class="muted small">Any printing of a card counts as a match. The list itself isn't saved.</p>
+</section>
 {% endblock %}
