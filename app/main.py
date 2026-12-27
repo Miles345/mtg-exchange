@@ -40,7 +40,7 @@ templates = Jinja2Templates(directory=BASE / "templates")
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 MAX_UPLOAD_BYTES = 30 * 1024 * 1024
-WANT_STATUSES = {"open": "Open", "accepted": "Accepted", "declined": "Declined", "done": "Done"}
+MAX_LIST_BYTES = 5 * 1024 * 1024
 CONDITION_LABELS = {
     "mint": "M", "near_mint": "NM", "excellent": "EX", "good": "GD",
     "light_played": "LP", "played": "PL", "poor": "PO",
@@ -62,7 +62,6 @@ templates.env.globals["asset"] = asset
 templates.env.filters["money"] = money
 templates.env.filters["cond"] = lambda v: CONDITION_LABELS.get(v or "", (v or "").replace("_", " "))
 templates.env.globals["currency"] = config.PRICE_CURRENCY
-templates.env.globals["want_statuses"] = WANT_STATUSES
 
 
 # --- helpers ---------------------------------------------------------------
@@ -98,9 +97,6 @@ def current_user(request: Request, conn=Depends(get_conn)):
         request.session.clear()
         raise LoginRequired()
     request.state.user = user
-    request.state.inbox = conn.execute(
-        "SELECT COUNT(*) FROM want_lists WHERE to_user_id = ? AND seen_by_recipient = 0", (user["id"],)
-    ).fetchone()[0]
     request.state.exchange_new = exchange.unseen_count(conn, user["id"])
     return user
 
@@ -117,7 +113,6 @@ def flash(request: Request, message: str, kind: str = "ok"):
 
 def render(request: Request, name: str, **ctx):
     ctx.setdefault("user", getattr(request.state, "user", None))
-    ctx.setdefault("inbox", getattr(request.state, "inbox", 0))
     ctx.setdefault("exchange_new", getattr(request.state, "exchange_new", 0))
     ctx["flashes"] = request.session.pop("flash", [])
     return templates.TemplateResponse(request, name, ctx)
@@ -308,19 +303,19 @@ async def upload(request: Request, file: UploadFile = File(...), mode: str = For
     return redirect("/?" + urlencode({"q": "owner:me"}))
 
 
-# --- exchange (cards marked from search) -----------------------------------
+# --- exchange (cards marked from search or a checked list) -----------------------------------
 
 
 @app.post("/marks/{item_id}", response_class=HTMLResponse)
-def mark_card(request: Request, item_id: int, quantity: int = Form(1), user=Depends(current_user),
-              conn=Depends(get_conn)):
+def mark_card(request: Request, item_id: int, quantity: int = Form(1), want_qty: int = Form(1),
+              user=Depends(current_user), conn=Depends(get_conn)):
     result = exchange.set_mark(conn, user["id"], item_id, quantity)
     if not request.headers.get("HX-Request"):
         return redirect(request.headers.get("referer") or "/exchange")
     if not result:
         return HTMLResponse("")
     item, qty = result
-    return render(request, "_mark.html", r=item, mark_qty=qty)
+    return render(request, "_mark.html", r=item, mark_qty=qty, want_qty=want_qty)
 
 
 @app.get("/exchange", response_class=HTMLResponse)
@@ -349,133 +344,56 @@ def exchange_clear(request: Request, other_id: int, side: str = Form(...), user=
     return redirect("/exchange")
 
 
-# --- want lists (pasted card lists) ----------------------------------------
+# --- wants (check a card list against everyone's collections) ---------------
 
 
-def load_want(conn, want_id: int, user):
-    want = conn.execute(
-        """SELECT w.*, f.username AS from_name, t.username AS to_name
-           FROM want_lists w JOIN users f ON f.id = w.from_user_id JOIN users t ON t.id = w.to_user_id
-           WHERE w.id = ?""", (want_id,)
-    ).fetchone()
-    if not want or user["id"] not in (want["from_user_id"], want["to_user_id"]):
-        return None
-    return want
+def render_check(request: Request, conn, user, items, bad=()):
+    return render(request, "want_results.html", result=wants.check(conn, user["id"], items), bad=bad,
+                  total=len(items), cards=wants.as_text(items))
 
 
 @app.get("/wants", response_class=HTMLResponse)
-def want_lists(request: Request, user=Depends(current_user), conn=Depends(get_conn)):
-    query = """SELECT w.*, f.username AS from_name, t.username AS to_name,
-                      (SELECT COUNT(*) FROM want_list_items i WHERE i.want_list_id = w.id) AS item_count,
-                      (SELECT COALESCE(SUM(quantity), 0) FROM want_list_items i WHERE i.want_list_id = w.id) AS card_count
-               FROM want_lists w JOIN users f ON f.id = w.from_user_id JOIN users t ON t.id = w.to_user_id
-               WHERE {} ORDER BY w.updated_at DESC"""
-    received = conn.execute(query.format("w.to_user_id = ?"), (user["id"],)).fetchall()
-    sent = conn.execute(query.format("w.from_user_id = ?"), (user["id"],)).fetchall()
-    return render(request, "wants.html", received=received, sent=sent)
+def wants_form(request: Request, user=Depends(current_user)):
+    return render(request, "wants.html")
 
 
-@app.get("/wants/new", response_class=HTMLResponse)
-def want_new(request: Request, to: str = "", cards: str = "", user=Depends(current_user), conn=Depends(get_conn)):
-    others = conn.execute(
-        "SELECT id, username FROM users WHERE id != ? ORDER BY username COLLATE NOCASE", (user["id"],)
-    ).fetchall()
-    return render(request, "want_new.html", others=others, to=to, cards=cards)
+@app.post("/wants", response_class=HTMLResponse)
+def wants_check(request: Request, file: UploadFile | None = File(None), cards: str = Form(""),
+                user=Depends(current_user), conn=Depends(get_conn)):
+    data = file.file.read(MAX_LIST_BYTES + 1) if file and file.filename else b""
+    if len(data) > MAX_LIST_BYTES:
+        return render(request, "wants.html", cards=cards, error="That file is too big for a card list (limit 5 MB).")
+    items, bad, error = [], [], None
+    try:
+        # The two are read separately, because a CSV and a text list can't be mixed.
+        for text in (wants.decode(data), cards):
+            more, unreadable = wants.parse_list(text)
+            items = wants.merge_lists(items, more)
+            bad += unreadable
+    except wants.ListError as exc:
+        error = str(exc)
+    if not error and not items:
+        error = "No cards found in that. Choose a file or paste a list first."
+    elif not error and len(items) > wants.MAX_CARDS:
+        error = f"That list has {len(items):,} different cards. The limit is {wants.MAX_CARDS:,}."
+    if error:
+        return render(request, "wants.html", cards=cards, error=error)
+    return render_check(request, conn, user, items, bad)
 
 
-@app.post("/wants/preview", response_class=HTMLResponse)
-def want_preview(request: Request, to_user: str = Form(""), cards: str = Form(""),
-                 user=Depends(current_user), conn=Depends(get_conn)):
-    items, bad = wants.parse_list(cards)
-    target = conn.execute("SELECT * FROM users WHERE id = ?", (to_user,)).fetchone() if to_user else None
-    matched = wants.match_items(conn, target["id"], items) if target else [dict(i, rows=[], have=0) for i in items]
-    return render(request, "_want_preview.html", items=matched, bad=bad, target=target)
-
-
-@app.post("/wants")
-def want_create(request: Request, to_user: int = Form(...), title: str = Form(""), note: str = Form(""),
-                cards: str = Form(...), user=Depends(current_user), conn=Depends(get_conn)):
-    target = conn.execute("SELECT * FROM users WHERE id = ?", (to_user,)).fetchone()
-    items, bad = wants.parse_list(cards)
-    if not target or target["id"] == user["id"]:
-        flash(request, "Pick a friend to send the list to.", "error")
-        return redirect("/wants/new?" + urlencode({"cards": cards}))
-    if not items:
-        flash(request, "The list has no cards I could read.", "error")
-        return redirect("/wants/new?" + urlencode({"to": to_user, "cards": cards}))
-    cur = conn.execute(
-        "INSERT INTO want_lists(from_user_id, to_user_id, title, note) VALUES (?, ?, ?, ?)",
-        (user["id"], target["id"], title.strip() or f"Wants from {user['username']}", note.strip() or None),
-    )
-    conn.executemany(
-        "INSERT INTO want_list_items(want_list_id, card_name, quantity, set_code) VALUES (?, ?, ?, ?)",
-        [(cur.lastrowid, i["card_name"], i["quantity"], i["set_code"]) for i in items],
-    )
-    flash(request, f"Want list sent to {target['username']}."
-          + (f" Ignored {len(bad)} unreadable line(s)." if bad else ""))
-    return redirect(f"/wants/{cur.lastrowid}")
-
-
-@app.get("/wants/{want_id}", response_class=HTMLResponse)
-def want_detail(request: Request, want_id: int, user=Depends(current_user), conn=Depends(get_conn)):
-    want = load_want(conn, want_id, user)
-    if not want:
-        flash(request, "That want list doesn't exist.", "error")
+@app.post("/wants/add", response_class=HTMLResponse)
+def wants_add(request: Request, owner_id: int = Form(...), cards: str = Form(...),
+              user=Depends(current_user), conn=Depends(get_conn)):
+    owner = conn.execute("SELECT * FROM users WHERE id = ?", (owner_id,)).fetchone()
+    items, _ = wants.parse_list(cards)
+    if not owner or not items or len(items) > wants.MAX_CARDS:
         return redirect("/wants")
-    if user["id"] == want["to_user_id"] and not want["seen_by_recipient"]:
-        conn.execute("UPDATE want_lists SET seen_by_recipient = 1 WHERE id = ?", (want_id,))
-        request.state.inbox = max(0, request.state.inbox - 1)
-    items = [dict(r) for r in conn.execute(
-        "SELECT * FROM want_list_items WHERE want_list_id = ? ORDER BY card_name COLLATE NOCASE", (want_id,)
-    )]
-    matched = wants.match_items(conn, want["to_user_id"], items)
-    for m in matched:
-        if not m["image"]:
-            m["image"] = wants.card_image(conn, m["card_name"])
-        m["price"] = next((r[config.PRICE_CURRENCY] for r in m["rows"] if r[config.PRICE_CURRENCY] is not None), None)
-    as_text = "\n".join(f"{i['quantity']} {i['card_name']}" for i in items)
-    available = sum(min(m["have"], m["quantity"]) for m in matched)
-    wanted = sum(m["quantity"] for m in matched)
-    offered = sum(m["offered"] for m in matched)
-    offered_value = sum((m["price"] or 0) * m["offered"] for m in matched)
-    return render(request, "want_detail.html", want=want, items=matched, as_text=as_text,
-                  available=available, wanted=wanted, offered=offered, offered_value=offered_value,
-                  is_recipient=user["id"] == want["to_user_id"])
-
-
-@app.post("/wants/{want_id}/reply")
-async def want_reply(request: Request, want_id: int, user=Depends(current_user), conn=Depends(get_conn)):
-    want = load_want(conn, want_id, user)
-    if not want or user["id"] != want["to_user_id"]:
-        return redirect("/wants")
-    form = await request.form()
-    status = form.get("status", want["status"])
-    if status not in WANT_STATUSES:
-        status = want["status"]
-    for item in conn.execute("SELECT id, quantity FROM want_list_items WHERE want_list_id = ?", (want_id,)).fetchall():
-        raw = form.get(f"offer_{item['id']}")
-        if raw is None:
-            continue
-        try:
-            offered = max(0, min(int(raw or 0), item["quantity"]))
-        except ValueError:
-            continue
-        conn.execute("UPDATE want_list_items SET offered = ? WHERE id = ?", (offered, item["id"]))
-    conn.execute(
-        "UPDATE want_lists SET status = ?, reply = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-        (status, (form.get("reply") or "").strip() or None, want_id),
-    )
-    flash(request, "Reply saved.")
-    return redirect(f"/wants/{want_id}")
-
-
-@app.post("/wants/{want_id}/delete")
-def want_delete(request: Request, want_id: int, user=Depends(current_user), conn=Depends(get_conn)):
-    want = load_want(conn, want_id, user)
-    if want and user["id"] == want["from_user_id"]:
-        conn.execute("DELETE FROM want_lists WHERE id = ?", (want_id,))
-        flash(request, "Want list deleted.")
-    return redirect("/wants")
+    added = wants.add_all_from(conn, user["id"], owner["id"], items)
+    if added:
+        flash(request, f"Added {added} card{'' if added == 1 else 's'} to your wants from {owner['username']}.")
+    else:
+        flash(request, f"Nothing left to add from {owner['username']}: your wants already cover those cards.")
+    return render_check(request, conn, user, items)
 
 
 # --- account ---------------------------------------------------------------
@@ -546,7 +464,7 @@ def admin_delete_user(request: Request, user_id: int, user=Depends(admin_user), 
         flash(request, "You can't delete your own account.", "error")
     else:
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
-        flash(request, "User deleted, along with their collection and want lists.")
+        flash(request, "User deleted, along with their collection and wants.")
     return redirect("/admin")
 
 

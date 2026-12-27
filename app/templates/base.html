@@ -22,7 +22,8 @@
     {% endmacro %}
     <nav class="tabs" aria-label="Main">
       {{ tab('/', 'Search', path == '/', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>') }}
-      {{ tab('/exchange', 'Exchange', path.startswith(('/exchange', '/wants')), '<path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/>', exchange_new + inbox) }}
+      {{ tab('/exchange', 'Exchange', path.startswith('/exchange'), '<path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/>', exchange_new) }}
+      {{ tab('/wants', 'Want list', path.startswith('/wants'), '<path d="m3 6 1.5 1.5L7 5m-4 7 1.5 1.5L7 11m-4 7 1.5 1.5L7 17M11 6h10M11 12h10M11 18h10"/>') }}
       {{ tab('/upload', 'Upload', path == '/upload', '<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>') }}
     </nav>
     <details class="user-menu">

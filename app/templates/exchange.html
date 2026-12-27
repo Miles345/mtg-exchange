@@ -2,7 +2,7 @@
 {% block title %}Exchange - MTG Exchange{% endblock %}
 {% block content %}
 <h1>Exchange</h1>
-<p class="muted">Mark cards with <strong>+ Want</strong> in the search results. They show up here for you and for the card's owner.
+<p class="muted">Mark cards with <strong>+ Want</strong> in the search results, or <a href="/wants">upload a want list</a>. They show up here for you and for the card's owner.
   <a href="/?q=-owner%3Ame">Browse friends' cards</a></p>
 
 {% macro group_table(g, side) %}
@@ -41,7 +41,6 @@
 {% for g in from_me %}{{ group_table(g, 'from_me') }}{% else %}<p class="muted">Nobody has marked any of your cards yet.</p>{% endfor %}
 
 <h2>You want</h2>
-{% for g in i_want %}{{ group_table(g, 'i_want') }}{% else %}<p class="muted">You haven't marked any cards yet. Search for cards and press <strong>+ Want</strong>.</p>{% endfor %}
+{% for g in i_want %}{{ group_table(g, 'i_want') }}{% else %}<p class="muted">You haven't marked any cards yet. Search for cards and press <strong>+ Want</strong>, or <a href="/wants">upload a want list</a>.</p>{% endfor %}
 
-<p class="muted small">Prefer pasting a deck list? <a href="/wants">Want lists</a> still work.</p>
 {% endblock %}

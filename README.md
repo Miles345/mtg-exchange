@@ -11,8 +11,9 @@ collections (ManaBox CSV exports) and search each other's cards with Scryfall-st
 - **Card images and prices from Scryfall.** The server downloads Scryfall's `default_cards` bulk file
   once a day (one download, no API hammering) and keeps it in SQLite. Printings missing from that file,
   such as non-English cards, are fetched in batches of 75 through `/cards/collection`.
-- **Want lists.** Paste a card list, send it to a friend, and see at once how many of each card they own.
-  They can mark how many they'll give, set a status (open, accepted, declined, done) and reply.
+- **Want lists.** Upload or paste a list of cards you want. The site checks your own and your friends' collections,
+  shows what you already have, who has the rest and what is missing, and adds cards to your wants from a friend.
+- **Exchange.** Everyone sees which of their cards friends want, and what they want themselves.
 
 Stack: Python 3.12, FastAPI, Jinja2 templates with htmx, SQLite. One Docker container.
 
@@ -79,6 +80,7 @@ Code map:
 - `app/manabox.py` ManaBox CSV import
 - `app/scryfall.py` bulk data sync and missing-card lookup
 - `app/wants.py` want-list parsing and matching
+- `app/exchange.py` cards marked as wanted from a friend
 - `app/templates/` Jinja2 + htmx templates
 
 Card data and images are provided by [Scryfall](https://scryfall.com). This project isn't affiliated with

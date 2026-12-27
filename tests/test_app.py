@@ -34,28 +34,13 @@ def test_full_flow(client):
     r = client.get("/", params={"q": "nope:1"}, headers={"HX-Request": "true", "HX-Target": "results"})
     assert "Unknown search keyword" in r.text and "<html" not in r.text
 
-    # Alex logs in and sends max a want list.
+    # Alex isn't an admin.
     client.post("/logout")
     assert login(client, "alex", "wrong").status_code == 200
     assert login(client, "alex", "password1").status_code == 303
-    assert client.get("/admin", follow_redirects=False).status_code == 303  # not an admin
-    r = client.post("/wants/preview", data={"to_user": "1", "cards": "4 Lightning Bolt\n1 Black Lotus"})
-    assert "has 1 of 2 cards" in r.text
-    r = client.post("/wants", data={"to_user": "1", "title": "Burn", "cards": "4 Lightning Bolt\n1 Black Lotus\n2 Delver of Secrets"})
-    assert r.status_code == 200 and "Burn" in r.text
-    assert "owns <strong>6</strong> of the <strong>7</strong>" in r.text
-
-    # Max sees it in the inbox and replies with an offer.
+    assert client.get("/admin", follow_redirects=False).status_code == 303
     client.post("/logout")
     login(client, "max", "secret123")
-    assert '<span class="badge">1</span>' in client.get("/wants").text
-    page = client.get("/wants/1").text
-    assert 'name="offer_' in page
-    import re
-    item_ids = re.findall(r'name="offer_(\d+)"', page)
-    form = {f"offer_{i}": "2" for i in item_ids}
-    r = client.post("/wants/1/reply", data={**form, "status": "accepted", "reply": "Deal!"})
-    assert "Accepted" in r.text and "Deal!" in r.text
 
     # Password change.
     client.post("/account/password", data={"current": "secret123", "new": "newsecret1"})
@@ -64,25 +49,11 @@ def test_full_flow(client):
     assert login(client, "max", "newsecret1").status_code == 303
 
 
-def test_other_users_cannot_see_want_list(client):
-    client.post("/setup", data={"username": "max", "password": "secret123"})
-    client.post("/admin/users", data={"username": "a", "password": "password1"})
-    client.post("/admin/users", data={"username": "b2", "password": "password1"})
-    client.post("/admin/users", data={"username": "c3", "password": "password1"})
-    client.post("/logout")
-    login(client, "b2", "password1")
-    client.post("/wants", data={"to_user": "1", "cards": "1 Sol Ring"})
-    client.post("/logout")
-    login(client, "c3", "password1")
-    r = client.get("/wants/1")
-    assert "doesn&#39;t exist" in r.text or "doesn't exist" in r.text
-
-
 def test_all_pages_render(client):
     client.post("/setup", data={"username": "max", "password": "secret123"})
     client.post("/upload", data={"mode": "replace"}, files={"file": ("c.csv", CSV, "text/csv")})
     for path in ["/", "/?q=bolt", "/?scope=friends", "/?q=c:u&view=list&sort=price", "/help", "/upload",
-                 "/account", "/admin", "/wants", "/wants/new", "/u/max"]:
+                 "/account", "/admin", "/wants", "/exchange", "/u/max"]:
         r = client.get(path)
         assert r.status_code == 200, path
 

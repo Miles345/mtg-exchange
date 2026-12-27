@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Want list - MTG Exchange{% endblock %}
+{% macro title(c) %}{% if c.uri %}<a href="{{ c.uri }}" target="_blank" rel="noopener">{{ c.card_name }}</a>{% else %}{{ c.card_name }}{% endif %}{% endmacro %}
+{% macro simple_table(cards) %}
+<table class="table">
+  <thead><tr><th></th><th>Card</th><th class="num">On your list</th><th class="num">You have</th></tr></thead>
+  <tbody>
+  {% for c in cards %}
+    <tr>
+      <td>{% if c.image %}<img class="thumb" src="{{ c.image }}" alt="" loading="lazy">{% endif %}</td>
+      <td>{{ title(c) }}{% if c.unknown %}<div class="warn small">No card has this name. Check the spelling (English names only).</div>{% endif %}</td>
+      <td class="num">{{ c.quantity }}</td>
+      <td class="num">{{ c.mine }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block content %}
+<div class="heading-row"><h1>Want list results</h1><a class="button" href="/wants">Check another list</a></div>
+<p>Of {{ total }} different card{{ '' if total == 1 else 's' }}, friends have <strong>{{ result.found | length }}</strong>,
+  you already have <strong>{{ result.have | length }}</strong> and
+  <strong>{{ result.missing | length }}</strong> {{ 'is' if result.missing | length == 1 else 'are' }} missing.</p>
+{% if bad %}<div class="flash error">Couldn't read {{ bad | length }} line{{ '' if bad | length == 1 else 's' }}: {{ bad[:5] | join('; ') }}{% if bad | length > 5 %}; …{% endif %}</div>{% endif %}
+
+{% if result.found %}
+<h2>Friends have these</h2>
+<div class="friend-bar">
+  {% for f in result.friends %}
+  <form method="post" action="/wants/add">
+    <input type="hidden" name="owner_id" value="{{ f.id }}">
+    <input type="hidden" name="cards" value="{{ cards }}">
+    <span><strong>{{ f.name }}</strong> has {{ f.cards }} of them</span>
+    <button>Add all from {{ f.name }}</button>
+  </form>
+  {% endfor %}
+</div>
+<p class="muted small">"Add all" picks only as many copies as you still need. Everything you add shows up on the <a href="/exchange">Exchange</a> page, for you and for your friend.</p>
+{% for c in result.found %}
+<article class="want-card">
+  <h3>{{ c.card_name }}</h3>
+  <span class="muted small">You need {{ c.need }}{% if c.mine %} more (you have {{ c.mine }} of {{ c.quantity }}){% endif %}</span>
+  {% if c.available < c.need %}<span class="warn small"> · friends only have {{ c.available }}</span>{% endif %}
+  <div class="grid">
+  {% for r in c.offers %}
+    <figure class="tile">
+      <a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">
+        {% if r.image_normal %}<img src="{{ r.image_small or r.image_normal }}"{% if r.image_small %} data-full="{{ r.image_normal }}"{% endif %} alt="{{ r.display_name }}, {{ r.set_display or r.set_code or 'unknown set' }}" loading="lazy">
+        {% else %}<div class="noimg">{{ r.display_name }}</div>{% endif %}
+      </a>
+      <span class="qty">{{ r.quantity }}×</span>
+      {% if r.finish != 'nonfoil' %}<span class="foilmark">{{ r.finish }}</span>{% endif %}
+      <figcaption>
+        <span class="small" title="{{ r.set_display or '' }}">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }}</span>
+        <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
+        {% with mark_qty = r.marked, want_qty = [c.need, r.quantity] | min %}{% include "_mark.html" %}{% endwith %}
+      </figcaption>
+    </figure>
+  {% endfor %}
+  </div>
+</article>
+{% endfor %}
+{% endif %}
+
+{% if result.missing %}
+<h2>Missing: nobody has these</h2>
+{{ simple_table(result.missing) }}
+<details><summary>Copy the missing cards as text</summary><textarea rows="8" readonly aria-label="Missing cards">{% for c in result.missing %}{{ c.need }} {{ c.card_name }}
+{% endfor %}</textarea></details>
+{% endif %}
+
+{% if result.have %}
+<h2>You already have these</h2>
+{{ simple_table(result.have) }}
+{% endif %}
+{% endblock %}

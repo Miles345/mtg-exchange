@@ -71,30 +71,7 @@ CREATE INDEX IF NOT EXISTS ci_user ON collection_items(user_id);
 CREATE INDEX IF NOT EXISTS ci_scryfall ON collection_items(scryfall_id);
 CREATE INDEX IF NOT EXISTS ci_name ON collection_items(name COLLATE NOCASE);
 
-CREATE TABLE IF NOT EXISTS want_lists (
-    id INTEGER PRIMARY KEY,
-    from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title TEXT NOT NULL,
-    note TEXT,
-    reply TEXT,
-    status TEXT NOT NULL DEFAULT 'open',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    seen_by_recipient INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS want_list_items (
-    id INTEGER PRIMARY KEY,
-    want_list_id INTEGER NOT NULL REFERENCES want_lists(id) ON DELETE CASCADE,
-    card_name TEXT NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 1,
-    set_code TEXT,
-    offered INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS wli_list ON want_list_items(want_list_id);
-
--- Cards someone marked as wanted while browsing another player's collection.
+-- Cards someone marked as wanted from another player's collection.
 -- Keyed on the printing (card_key) rather than the collection row, because an upload
 -- replaces every collection row of the owner.
 CREATE TABLE IF NOT EXISTS marks (
