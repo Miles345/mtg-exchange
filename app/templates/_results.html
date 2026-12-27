@@ -15,10 +15,10 @@
         <td>{% if r.finish != 'nonfoil' %}<span class="tag foil">{{ r.finish }}</span>{% endif %}</td>
         <td>{{ r.condition | cond }}</td>
         <td>{{ (r.language or '') | upper }}</td>
-        <td class="num"><span id="qty-{{ r.id }}">{{ r.quantity }}</span></td>
+        <td class="num">{% if r.user_id == user.id %}{% include "_stepper.html" %}{% else %}{{ r.quantity }}{% endif %}</td>
         <td><a href="/u/{{ r.owner }}">{{ r.owner }}</a></td>
         <td class="num">{{ r.price | money }}</td>
-        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_edit.html" %}{% endif %}</td>
+        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_remove.html" %}{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -31,13 +31,18 @@
         {% if r.image_normal %}<img src="{{ r.image_small or r.image_normal }}"{% if r.image_small %} data-full="{{ r.image_normal }}"{% endif %} alt="{{ r.display_name }}" loading="lazy">
         {% else %}<div class="noimg">{{ r.display_name }}</div>{% endif %}
       </a>
-      <span class="qty"><span id="qty-{{ r.id }}">{{ r.quantity }}</span>×</span>
+      {% if r.user_id != user.id %}<span class="qty">{{ r.quantity }}×</span>{% endif %}
       {% if r.finish != 'nonfoil' %}<span class="foilmark">{{ r.finish }}</span>{% endif %}
       <figcaption>
         <strong>{{ r.display_name }}</strong>
+        {% if r.user_id == user.id %}
+        <span class="row"><span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span><span>{{ r.price | money }}</span></span>
+        <span class="own-row">{% include "_stepper.html" %}{% include "_remove.html" %}</span>
+        {% else %}
         <span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span>
         <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
-        {% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_edit.html" %}{% endif %}
+        {% endif %}
+        {% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% endif %}
       </figcaption>
     </figure>
     {% endfor %}

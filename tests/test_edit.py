@@ -23,13 +23,13 @@ def row(name="Counterspell"):
 
 
 def test_change_quantity(max_):
-    assert "You have" in max_.get("/", params={"scope": "mine"}).text
-    assert "You have" in max_.get("/", params={"scope": "mine", "view": "list"}).text
-    r = max_.post(f"/collection/{row()['id']}", data={"quantity": 5}, headers=HX)
-    assert 'value="5"' in r.text and 'hx-swap-oob="true">5<' in r.text
-    assert row()["quantity"] == 5
+    for view in ("grid", "list"):
+        page = max_.get("/", params={"scope": "mine", "view": view}).text
+        assert page.count('class="stepper"') == page.count('class="trash"') == 6
+    url = f"/collection/{row()['id']}"
+    assert max_.post(url, data={"quantity": 5}, headers=HX).status_code == 204
     for bad in (0, -1, 10000):
-        assert 'value="5"' in max_.post(f"/collection/{row()['id']}", data={"quantity": bad}, headers=HX).text
+        assert max_.post(url, data={"quantity": bad}, headers=HX).status_code == 422
     assert row()["quantity"] == 5
 
 
@@ -44,7 +44,7 @@ def test_remove_card(max_):
 def test_only_your_own_cards(max_):
     max_.post("/logout")
     login(max_, "alex", "password1")
-    assert "You have" not in max_.get("/", params={"q": "Counterspell"}).text
+    assert 'class="stepper"' not in max_.get("/", params={"q": "Counterspell"}).text
     max_.post(f"/collection/{row()['id']}", data={"quantity": 9}, headers=HX)
     max_.post(f"/collection/{row()['id']}/remove", headers=HX)
     assert row()["quantity"] == 2

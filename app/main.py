@@ -308,22 +308,18 @@ async def upload(request: Request, file: UploadFile = File(...), mode: str = For
 # --- editing your own collection --------------------------------------------
 
 
-@app.post("/collection/{item_id}", response_class=HTMLResponse)
+@app.post("/collection/{item_id}")
 def edit_quantity(request: Request, item_id: int, quantity: int = Form(...),
                   user=Depends(current_user), conn=Depends(get_conn)):
-    if 1 <= quantity <= MAX_COPIES:
-        conn.execute("UPDATE collection_items SET quantity = ? WHERE id = ? AND user_id = ?",
-                     (quantity, item_id, user["id"]))
-        conn.commit()
-    item = conn.execute(
-        """SELECT ci.*, COALESCE(c.name, ci.name) AS display_name FROM collection_items ci
-           LEFT JOIN cards c ON c.id = ci.scryfall_id WHERE ci.id = ? AND ci.user_id = ?""",
-        (item_id, user["id"])).fetchone()
+    if not 1 <= quantity <= MAX_COPIES:
+        return Response(status_code=422)
+    changed = conn.execute("UPDATE collection_items SET quantity = ? WHERE id = ? AND user_id = ?",
+                           (quantity, item_id, user["id"])).rowcount
+    conn.commit()
     if not request.headers.get("HX-Request"):
         return redirect("/?scope=mine")
-    if not item:  # an upload in another tab replaced the entry
-        return Response(headers={"HX-Refresh": "true"})
-    return render(request, "_edit.html", r=item, edited=True)
+    # The entry is gone if an upload in another tab replaced it.
+    return Response(status_code=204) if changed else Response(headers={"HX-Refresh": "true"})
 
 
 @app.post("/collection/{item_id}/remove")
