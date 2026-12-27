@@ -1,0 +1,8 @@
+<div class="mark" id="edit-{{ r.id }}">
+  <label>You have
+    <input type="number" name="quantity" min="1" max="{{ max_copies }}" value="{{ r.quantity }}" class="mark-qty" autocomplete="off"
+           hx-post="/collection/{{ r.id }}" hx-trigger="change" hx-target="#edit-{{ r.id }}" hx-swap="outerHTML"></label>
+  <button type="button" class="link remove" hx-post="/collection/{{ r.id }}/remove" hx-target="closest .entry" hx-swap="delete"
+          hx-confirm="Remove {{ r.display_name }} ({{ (r.set_code or '?') | upper }}, {{ r.quantity }}×) from your collection?">Remove</button>
+</div>
+{% if edited %}<span id="qty-{{ r.id }}" hx-swap-oob="true">{{ r.quantity }}</span>{% endif %}

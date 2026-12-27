@@ -134,3 +134,7 @@ td.bad { color: var(--bad); }
 .want-card .tile { max-width: 220px; background: var(--bg); }
 @media (max-width: 480px) { .want-card .grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .want-card .mark-qty { width: 38px; } .want-card .mark { gap: 3px; } }
+
+/* Editing your own cards */
+.mark .remove { margin-left: auto; color: var(--muted); }
+.mark .remove:hover { color: #e58a8a; }

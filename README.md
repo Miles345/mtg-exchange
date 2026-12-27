@@ -6,6 +6,8 @@ collections (ManaBox CSV exports) and search each other's cards with Scryfall-st
 - **Own login per person.** The first visitor creates the admin account; the admin adds everyone else.
 - **Upload to add or overwrite.** A ManaBox CSV either adds to your collection (quantities of the same card are
   summed) or replaces it.
+- **Edit your cards.** Under **My collection**, change the number of copies or remove a card, for example after a trade.
+  A later upload that replaces your collection undoes these edits unless ManaBox has them too.
 - **Scryfall-style search** across everyone's collections: `t:dragon c:r mv<=4 price<2 is:foil owner:alex`.
   See `/help` in the app for every keyword.
 - **Card images and prices from Scryfall.** The server downloads Scryfall's `default_cards` bulk file
