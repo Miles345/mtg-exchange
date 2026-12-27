@@ -138,7 +138,6 @@ def replace_collection(conn, user_id: int, parsed: ParsedCollection) -> None:
     """Replace a user's whole collection with the parsed rows, in one transaction."""
     conn.execute("DELETE FROM collection_items WHERE user_id = ?", (user_id,))
     _insert(conn, user_id, parsed.items)
-    _touch(conn, user_id)
 
 
 def _same_card(item) -> tuple:
@@ -150,17 +149,11 @@ def _same_card(item) -> tuple:
 def add_to_collection(conn, user_id: int, parsed: ParsedCollection) -> None:
     """Add the parsed rows to a user's collection, raising the quantity of cards already in it."""
     conn.execute("BEGIN IMMEDIATE")  # two uploads at once must not read the same starting state
-    merge_items(conn, user_id, parsed.items)
-    _touch(conn, user_id)
-
-
-def merge_items(conn, user_id: int, items: list[dict]) -> None:
-    """Add items to a collection. The caller holds the write lock."""
     existing = {}
     for row in conn.execute("SELECT * FROM collection_items WHERE user_id = ? ORDER BY id", (user_id,)):
         existing.setdefault(_same_card(row), row["id"])
     new = []
-    for item in items:
+    for item in parsed.items:
         row_id = existing.get(_same_card(item))
         if row_id:
             conn.execute("UPDATE collection_items SET quantity = quantity + ? WHERE id = ?",
@@ -180,9 +173,6 @@ def _insert(conn, user_id: int, items: list[dict]) -> None:
             :misprint, :altered)""",
         [{**item, "user_id": user_id} for item in items],
     )
-
-
-def _touch(conn, user_id: int) -> None:
     conn.execute(
         "UPDATE users SET collection_updated_at = CURRENT_TIMESTAMP WHERE id = ?", (user_id,)
     )

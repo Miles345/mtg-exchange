@@ -20,11 +20,6 @@ COLORS = "c.colors"
 IDENTITY = "c.color_identity"
 
 
-# Identifies a printing. The same printing keeps this key across collection uploads.
-KEY_SQL = ("COALESCE(ci.scryfall_id, lower(ci.name) || '|' || COALESCE(ci.set_code, '') || '|' "
-           "|| COALESCE(ci.collector_number, ''))")
-
-
 def price_expr(currency: str) -> str:
     return (
         f"(CASE ci.finish WHEN 'foil' THEN COALESCE(c.{currency}_foil, c.{currency}) "
@@ -341,8 +336,6 @@ class Parser:
             "split": "c.name LIKE '% // %'",
             "commander": "(c.type_line LIKE '%Legendary%Creature%' AND json_extract(c.legalities, '$.commander') = 'legal')",
             "unknown": "c.id IS NULL",
-            "kept": "EXISTS (SELECT 1 FROM keeps k WHERE k.user_id = ci.user_id AND k.finish = ci.finish "
-                    f"AND k.card_key = {KEY_SQL})",
         }
         if value in simple:
             return Clause(simple[value], [])

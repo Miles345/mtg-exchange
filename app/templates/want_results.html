@@ -40,7 +40,7 @@
 <article class="want-card">
   <h3>{{ c.card_name }}</h3>
   <span class="muted small">You need {{ c.need }}{% if c.mine %} more (you have {{ c.mine }} of {{ c.quantity }}){% endif %}</span>
-  {% if c.available < c.need %}<span class="warn small"> · friends only have {{ c.available }} for trade</span>{% endif %}
+  {% if c.available < c.need %}<span class="warn small"> · friends only have {{ c.available }}</span>{% endif %}
   <div class="grid">
   {% for r in c.offers %}
     <figure class="tile">
@@ -53,7 +53,7 @@
       <figcaption>
         <span class="small" title="{{ r.set_display or '' }}">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }}</span>
         <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
-        {% with mark_qty = r.marked, stock = r.stock, want_qty = [c.need, r.stock.free] | min %}{% include "_mark.html" %}{% endwith %}
+        {% with mark_qty = r.marked, want_qty = [c.need, r.quantity] | min %}{% include "_mark.html" %}{% endwith %}
       </figcaption>
     </figure>
   {% endfor %}

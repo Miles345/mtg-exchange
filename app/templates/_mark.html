@@ -1,20 +1,14 @@
-{% set rivals = stock.rivals(user.id, mark_qty or 1) %}
 <div class="mark{{ ' on' if mark_qty }}" id="mark-{{ r.id }}">
-  {% if mark_qty and stock.free %}
+  {% if mark_qty %}
     <label>Want
-      <input type="number" name="quantity" min="0" max="{{ stock.free }}" value="{{ mark_qty }}" class="mark-qty"
+      <input type="number" name="quantity" min="0" max="{{ r.quantity }}" value="{{ mark_qty }}" class="mark-qty"
              hx-post="/marks/{{ r.id }}" hx-vals='{"want_qty": {{ want_qty | default(1) }}}' hx-trigger="change" hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">
-      <span class="muted small">of {{ stock.free }}</span>
+      <span class="muted small">of {{ r.quantity }}</span>
     </label>
-  {% elif not stock.free %}
-    <span class="tag">Not for trade</span>
+    <button type="button" class="link" title="Unmark" aria-label="Unmark"
+            hx-post="/marks/{{ r.id }}" hx-vals='{"quantity": 0, "want_qty": {{ want_qty | default(1) }}}' hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">&times;</button>
   {% else %}
     <button type="button" class="want-btn"
             hx-post="/marks/{{ r.id }}" hx-vals='{"quantity": {{ want_qty | default(1) }}, "want_qty": {{ want_qty | default(1) }}}' hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">+ Want{% if want_qty | default(1) > 1 %} {{ want_qty }}{% endif %}</button>
   {% endif %}
-  {% if mark_qty %}
-    <button type="button" class="link" title="Unmark" aria-label="Unmark"
-            hx-post="/marks/{{ r.id }}" hx-vals='{"quantity": 0, "want_qty": {{ want_qty | default(1) }}}' hx-target="#mark-{{ r.id }}" hx-swap="outerHTML">&times;</button>
-  {% endif %}
-  {% if rivals %}<span class="warn small rivals">{{ rivals | join(', ') }} want{{ 's' if rivals | length == 1 }} this too</span>{% endif %}
 </div>
