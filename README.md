@@ -8,6 +8,8 @@ collections (ManaBox CSV exports) and search each other's cards with Scryfall-st
   summed) or replaces it.
 - **Edit your cards.** Under **My collection**, change the number of copies or remove a card, for example after a trade.
   A later upload that replaces your collection undoes these edits unless ManaBox has them too.
+- **Not for trade.** Keep some or all copies of a card under **My collection**. Friends still find them but can't
+  request them. The setting survives uploads, and `is:kept owner:me` lists those cards.
 - **Scryfall-style search** across everyone's collections: `t:dragon c:r mv<=4 price<2 is:foil owner:alex`.
   See `/help` in the app for every keyword.
 - **Card images and prices from Scryfall.** The server downloads Scryfall's `default_cards` bulk file
@@ -82,7 +84,7 @@ Code map:
 - `app/manabox.py` ManaBox CSV import
 - `app/scryfall.py` bulk data sync and missing-card lookup
 - `app/wants.py` want-list parsing and matching
-- `app/exchange.py` cards marked as wanted from a friend
+- `app/exchange.py` cards marked as wanted from a friend or as not for trade
 - `app/templates/` Jinja2 + htmx templates
 
 Card data and images are provided by [Scryfall](https://scryfall.com). This project isn't affiliated with

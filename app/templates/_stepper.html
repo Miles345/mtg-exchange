@@ -1,7 +1,8 @@
-{# Copies of your own card. stepper.js drives the buttons; every change is saved right away. #}
-<div class="stepper" role="group" aria-label="Copies of {{ r.display_name }}">
-  <button type="button" data-step="-1" aria-label="One copy less"{{ ' disabled' if r.quantity <= 1 }}>−</button>
-  <input type="number" name="quantity" min="1" max="{{ max_copies }}" value="{{ r.quantity }}" inputmode="numeric" autocomplete="off" aria-label="Copies"
-         hx-post="/collection/{{ r.id }}" hx-trigger="change" hx-swap="none" hx-sync="this:queue last">
-  <button type="button" data-step="1" aria-label="One copy more">+</button>
+{# A − 2 + control. stepper.js drives the buttons; every change is saved right away.
+   Needs step_url, step_value, step_max and step_label. #}
+<div class="stepper" role="group" aria-label="{{ step_label }}">
+  <button type="button" data-step="-1" aria-label="One less"{{ ' disabled' if step_value <= 1 }}>−</button>
+  <input type="number" name="quantity" min="1" max="{{ step_max }}" value="{{ step_value }}" inputmode="numeric" autocomplete="off" aria-label="{{ step_label }}"
+         hx-post="{{ step_url }}" hx-trigger="change" hx-swap="none" hx-sync="this:queue last">
+  <button type="button" data-step="1" aria-label="One more"{{ ' disabled' if step_value >= step_max }}>+</button>
 </div>

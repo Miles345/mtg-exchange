@@ -1,8 +1,10 @@
-// The − 2 + control on your own cards. htmx saves on "change"; this keeps the number valid and
+// The − 2 + controls on your own cards. htmx saves on "change"; this keeps the number valid and
 // puts the last saved one back if saving fails.
 (() => {
   const sync = (input) => {
-    input.closest(".stepper").querySelector("[data-step='-1']").disabled = Number(input.value) <= 1;
+    const stepper = input.closest(".stepper");
+    stepper.querySelector("[data-step='-1']").disabled = Number(input.value) <= Number(input.min);
+    stepper.querySelector("[data-step='1']").disabled = Number(input.value) >= Number(input.max);
   };
 
   document.addEventListener("click", (e) => {

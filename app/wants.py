@@ -147,7 +147,7 @@ def _find_owned(conn, items: list[dict]) -> dict[str, list]:
     return found
 
 
-def _offers(rows, marked: dict[int, int], set_code: str | None) -> list[dict]:
+def _offers(rows, marked: dict[int, int], stock: dict, set_code: str | None) -> list[dict]:
     """Friends' copies, one entry per owner, printing and finish (which is what a mark points at)."""
     offers: dict[tuple, dict] = {}
     for row in rows:
@@ -155,8 +155,9 @@ def _offers(rows, marked: dict[int, int], set_code: str | None) -> list[dict]:
         if key in offers:
             offers[key]["quantity"] += row["quantity"]
         else:
-            offers[key] = {**dict(row), "marked": marked.get(row["id"], 0)}
+            offers[key] = {**dict(row), "marked": marked.get(row["id"], 0), "stock": stock[key]}
     return sorted(offers.values(), key=lambda o: (
+        o["stock"].free == 0,
         bool(set_code) and o["set_code"] != set_code, o["price"] is None, o["price"] or 0, o["owner"].lower()))
 
 
@@ -172,22 +173,23 @@ def check(conn, user_id: int, items: list[dict]) -> dict:
     """Sort a list into cards you own, cards friends have, and cards nobody has."""
     owned = _find_owned(conn, items)
     marked = exchange.marked_for(conn, user_id, [r for rows in owned.values() for r in rows])
+    stock = exchange.stock_for(conn, [r for rows in owned.values() for r in rows if r["user_id"] != user_id])
     has_card_data = conn.execute("SELECT 1 FROM cards LIMIT 1").fetchone()
     result = {"found": [], "have": [], "missing": [], "friends": []}
     friends: dict[int, dict] = {}
     for item in sorted(items, key=lambda i: name_key(i["card_name"])):
         rows = owned[name_key(item["card_name"])]
         mine = sum(r["quantity"] for r in rows if r["user_id"] == user_id)
-        offers = _offers([r for r in rows if r["user_id"] != user_id], marked, item["set_code"])
+        offers = _offers([r for r in rows if r["user_id"] != user_id], marked, stock, item["set_code"])
         card = {**item, "mine": mine, "need": max(0, item["quantity"] - mine), "offers": offers,
-                "available": sum(o["quantity"] for o in offers),
+                "available": sum(o["stock"].free for o in offers),
                 "image": next((r["image_small"] for r in rows if r["image_small"]), None),
                 "uri": next((r["scryfall_uri"] for r in rows if r["scryfall_uri"]), None), "unknown": False}
         if not card["need"]:
             result["have"].append(card)
         elif offers:
             result["found"].append(card)
-            for owner_id, owner in {(o["user_id"], o["owner"]) for o in offers}:
+            for owner_id, owner in {(o["user_id"], o["owner"]) for o in offers if o["stock"].free}:
                 friends.setdefault(owner_id, {"id": owner_id, "name": owner, "cards": 0})["cards"] += 1
         else:
             if not rows:
@@ -206,7 +208,7 @@ def add_all_from(conn, user_id: int, owner_id: int, items: list[dict]) -> int:
     for card in check(conn, user_id, items)["found"]:
         remaining = card["need"] - sum(o["marked"] for o in card["offers"])
         for offer in card["offers"]:
-            take = min(remaining, offer["quantity"] - offer["marked"])
+            take = min(remaining, offer["stock"].free - offer["marked"])
             if offer["user_id"] != owner_id or take <= 0:
                 continue
             exchange.set_mark(conn, user_id, offer["id"], offer["marked"] + take)

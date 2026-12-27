@@ -1,0 +1,6 @@
+{# Switch "not for trade" on for every copy, or off. #}
+{% set hint = 'Offer for trade again' if stock.kept else 'Mark as not for trade' %}
+<button type="button" class="icon-btn lock" id="lock-{{ r.id }}" title="{{ hint }}" aria-label="{{ hint }}: {{ r.display_name }}"
+        hx-post="/keeps/{{ r.id }}" hx-vals='{"quantity": {{ 0 if stock.kept else max_copies }}}' hx-swap="none"{% if oob %} hx-swap-oob="true"{% endif %} data-on="{{ 1 if stock.kept else 0 }}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="{{ 'M8 11V8a4 4 0 0 1 8 0v3' if stock.kept else 'M8 11V7a4 4 0 0 1 7.6-1.7' }}"/></svg>
+</button>

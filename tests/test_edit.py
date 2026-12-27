@@ -25,9 +25,9 @@ def row(name="Counterspell"):
 def test_change_quantity(max_):
     for view in ("grid", "list"):
         page = max_.get("/", params={"scope": "mine", "view": view}).text
-        assert page.count('class="stepper"') == page.count('class="trash"') == 6
+        assert page.count('class="stepper"') == page.count('class="icon-btn trash"') == 6
     url = f"/collection/{row()['id']}"
-    assert max_.post(url, data={"quantity": 5}, headers=HX).status_code == 204
+    assert max_.post(url, data={"quantity": 5}, headers=HX).status_code == 200
     for bad in (0, -1, 10000):
         assert max_.post(url, data={"quantity": bad}, headers=HX).status_code == 422
     assert row()["quantity"] == 5

@@ -1,0 +1,8 @@
+{# How many copies aren't for trade. Hidden while all of them are. #}
+<div class="keep" id="keep-{{ r.id }}"{% if oob %} hx-swap-oob="true"{% endif %}{% if not stock.kept %} hidden{% endif %}>
+  {% if stock.kept and stock.owned > 1 %}
+  <span>Keep</span>
+  {% with step_url = '/keeps/' ~ r.id ~ '?own=1', step_value = stock.kept, step_max = stock.owned, step_label = 'Copies of ' ~ r.display_name ~ ' not for trade' %}{% include "_stepper.html" %}{% endwith %}
+  <span class="muted">of {{ stock.owned }}</span>
+  {% elif stock.kept %}<span>Not for trade</span>{% endif %}
+</div>
