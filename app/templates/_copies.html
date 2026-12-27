@@ -1,0 +1,1 @@
+{% with step_url = '/collection/' ~ r.id, step_value = r.quantity, step_max = max_copies, step_label = 'Copies of ' ~ r.display_name %}{% include "_stepper.html" %}{% endwith %}

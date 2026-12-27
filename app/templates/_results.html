@@ -7,6 +7,7 @@
     <thead><tr><th>Name</th><th>Set</th><th>#</th><th>Finish</th><th>Cond.</th><th>Lang</th><th class="num">Qty</th><th>Owner</th><th class="num">Price</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
+      {% set stock = stocks[r.id] %}
       <tr class="entry">
         <td><a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">{{ r.display_name }}</a>
             <div class="muted small">{{ r.type_line or '' }}</div></td>
@@ -15,10 +16,10 @@
         <td>{% if r.finish != 'nonfoil' %}<span class="tag foil">{{ r.finish }}</span>{% endif %}</td>
         <td>{{ r.condition | cond }}</td>
         <td>{{ (r.language or '') | upper }}</td>
-        <td class="num">{% if r.user_id == user.id %}{% include "_stepper.html" %}{% else %}{{ r.quantity }}{% endif %}</td>
+        <td class="num">{% if r.user_id == user.id %}{% include "_copies.html" %}{% include "_keep.html" %}{% else %}{{ r.quantity }}{% endif %}</td>
         <td><a href="/u/{{ r.owner }}">{{ r.owner }}</a></td>
         <td class="num">{{ r.price | money }}</td>
-        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}{% include "_remove.html" %}{% endif %}</td>
+        <td>{% if r.user_id != user.id %}{% with mark_qty = marked.get(r.id, 0) %}{% include "_mark.html" %}{% endwith %}{% else %}<span class="icons">{% include "_lock.html" %}{% include "_remove.html" %}</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -26,6 +27,7 @@
   {% else %}
   <div class="grid">
     {% for r in rows %}
+    {% set stock = stocks[r.id] %}
     <figure class="tile entry">
       <a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">
         {% if r.image_normal %}<img src="{{ r.image_small or r.image_normal }}"{% if r.image_small %} data-full="{{ r.image_normal }}"{% endif %} alt="{{ r.display_name }}" loading="lazy">
@@ -37,7 +39,8 @@
         <strong>{{ r.display_name }}</strong>
         {% if r.user_id == user.id %}
         <span class="row"><span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span><span>{{ r.price | money }}</span></span>
-        <span class="own-row">{% include "_stepper.html" %}{% include "_remove.html" %}</span>
+        <div class="own-row">{% include "_copies.html" %}<span class="icons">{% include "_lock.html" %}{% include "_remove.html" %}</span></div>
+        {% include "_keep.html" %}
         {% else %}
         <span class="muted small">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }} · {{ r.condition | cond }}{% if r.language and r.language != 'en' %} · {{ r.language | upper }}{% endif %}</span>
         <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>

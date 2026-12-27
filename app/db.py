@@ -91,6 +91,15 @@ CREATE TABLE IF NOT EXISTS marks (
 );
 CREATE INDEX IF NOT EXISTS marks_owner ON marks(owner_id);
 
+-- Copies a player doesn't want to trade away. Keyed on the printing like marks, so it survives uploads.
+CREATE TABLE IF NOT EXISTS keeps (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    card_key TEXT NOT NULL,
+    finish TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    PRIMARY KEY (user_id, card_key, finish)
+);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 

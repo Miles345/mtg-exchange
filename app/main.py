@@ -218,7 +218,7 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
     elif scope == "mine":
         extra = search.Clause("ci.user_id = ?", [user["id"]])
     ctx = {"q": q, "scope": scope, "sort": sort, "page": page, "view": view, "error": None,
-           "rows": [], "marked": {}, "total": 0, "total_cards": 0, "per_page": 60}
+           "rows": [], "marked": {}, "stocks": {}, "total": 0, "total_cards": 0, "per_page": 60}
     if not q.strip() and scope in ("all", "friends"):
         return ctx
     try:
@@ -231,7 +231,9 @@ def search_context(conn, user, q: str, scope: str, sort: str, page: int, view: s
         ctx["error"] = "Couldn't run that search."
         return ctx
     params = {"q": q, "scope": scope, "sort": sort, "view": view}
-    ctx.update(rows=rows, marked=exchange.marked_for(conn, user["id"], rows), total=total, total_cards=total_cards,
+    stock = exchange.stock_for(conn, rows)
+    ctx.update(rows=rows, marked=exchange.marked_for(conn, user["id"], rows),
+               stocks={r["id"]: stock[exchange.stock_key(r)] for r in rows}, total=total, total_cards=total_cards,
                prev_url="/?" + urlencode({**params, "page": page - 1}) if page > 1 else None,
                next_url="/?" + urlencode({**params, "page": page + 1}) if page * 60 < total else None)
     return ctx
@@ -308,6 +310,25 @@ async def upload(request: Request, file: UploadFile = File(...), mode: str = For
 # --- editing your own collection --------------------------------------------
 
 
+def keep_update(request: Request, conn, item_id: int, skip: int | None = None):
+    """Refresh the not-for-trade controls of a card. `skip` is the entry whose number is being changed right now."""
+    entries, stock = exchange.same_printing(conn, item_id)
+    return render(request, "_keep_update.html", entries=entries, stock=stock, skip=skip)
+
+
+@app.post("/keeps/{item_id}")
+def keep_card(request: Request, item_id: int, quantity: int = Form(...), own: bool = False,
+              user=Depends(current_user), conn=Depends(get_conn)):
+    """Set how many copies aren't for trade. `own` means the request comes from that number's own control."""
+    found = exchange.set_keep(conn, user["id"], item_id, quantity)
+    conn.commit()
+    if not request.headers.get("HX-Request"):
+        return redirect("/?scope=mine")
+    if not found:
+        return Response(headers={"HX-Refresh": "true"})
+    return keep_update(request, conn, item_id, skip=item_id if own else None)
+
+
 @app.post("/collection/{item_id}")
 def edit_quantity(request: Request, item_id: int, quantity: int = Form(...),
                   user=Depends(current_user), conn=Depends(get_conn)):
@@ -319,16 +340,21 @@ def edit_quantity(request: Request, item_id: int, quantity: int = Form(...),
     if not request.headers.get("HX-Request"):
         return redirect("/?scope=mine")
     # The entry is gone if an upload in another tab replaced it.
-    return Response(status_code=204) if changed else Response(headers={"HX-Refresh": "true"})
+    return keep_update(request, conn, item_id) if changed else Response(headers={"HX-Refresh": "true"})
 
 
 @app.post("/collection/{item_id}/remove")
 def remove_card(request: Request, item_id: int, user=Depends(current_user), conn=Depends(get_conn)):
-    removed = conn.execute("DELETE FROM collection_items WHERE id = ? AND user_id = ?", (item_id, user["id"])).rowcount
-    conn.commit()
+    item = conn.execute("SELECT * FROM collection_items WHERE id = ? AND user_id = ?", (item_id, user["id"])).fetchone()
+    if item:
+        conn.execute("DELETE FROM collection_items WHERE id = ?", (item_id,))
+        key = exchange.stock_key(item)
+        if not exchange.stock(conn, [key])[key].owned:
+            conn.execute("DELETE FROM keeps WHERE user_id = ? AND card_key = ? AND finish = ?", key)
+        conn.commit()
     if not request.headers.get("HX-Request"):
         return redirect("/?scope=mine")
-    return HTMLResponse("") if removed else Response(headers={"HX-Refresh": "true"})
+    return HTMLResponse("") if item else Response(headers={"HX-Refresh": "true"})
 
 
 # --- exchange (cards marked from search or a checked list) -----------------------------------
@@ -342,8 +368,8 @@ def mark_card(request: Request, item_id: int, quantity: int = Form(1), want_qty:
         return redirect(request.headers.get("referer") or "/exchange")
     if not result:
         return HTMLResponse("")
-    item, qty = result
-    return render(request, "_mark.html", r=item, mark_qty=qty, want_qty=want_qty)
+    item, qty, stock = result
+    return render(request, "_mark.html", r=item, mark_qty=qty, want_qty=want_qty, stock=stock)
 
 
 @app.get("/exchange", response_class=HTMLResponse)

@@ -27,7 +27,7 @@
         <td>{{ (m.set_code or '') | upper }} #{{ m.collector_number or '?' }}</td>
         <td>{% if m.finish != 'nonfoil' %}<span class="tag foil">{{ m.finish }}</span>{% endif %}</td>
         <td class="num">{{ m.quantity }}</td>
-        <td class="num {{ 'bad' if m.have < m.quantity }}">{{ m.have }}{% if m.have == 0 %} <span class="small">(gone)</span>{% endif %}</td>
+        <td class="num {{ 'bad' if m.stock.free < m.quantity }}">{{ m.stock.owned }}{% if not m.stock.owned %} <span class="small">(gone)</span>{% elif m.stock.kept %}<div class="small">{{ m.stock.kept }} not for trade</div>{% endif %}</td>
         <td class="num">{{ m.price | money }}</td>
         <td><form method="post" action="/exchange/{{ m.id }}/remove" class="inline"><button class="link" title="Remove">&times;</button></form></td>
       </tr>

@@ -146,9 +146,17 @@ td.bad { color: var(--bad); }
 .stepper input { width: 34px; padding: 0; border: 0; border-radius: 0; background: none; text-align: center; font-size: 14px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
 .stepper input:focus { outline: 0; }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.trash { width: 30px; height: 30px; flex: none; padding: 6px; border-radius: 8px; background: none; color: var(--muted); }
-.trash:hover { background: rgba(201,93,93,.18); color: #e58a8a; }
-.trash svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.stepper button:focus-visible, .trash:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.icon-btn { width: 30px; height: 30px; flex: none; padding: 6px; border-radius: 8px; background: none; color: var(--muted); }
+.icon-btn svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stepper button:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .entry.htmx-swapping { opacity: 0; transition: opacity .2s; }
-@media (pointer: coarse) { .stepper button, .trash { height: 36px; } .stepper input { font-size: 16px; } }
+@media (pointer: coarse) { .stepper button, .icon-btn { height: 36px; } .stepper input { font-size: 16px; } }
+.icons { display: inline-flex; }
+.icon-btn:hover { background: var(--panel2); color: var(--text); }
+.trash:hover { background: rgba(201,93,93,.18); color: #e58a8a; }
+.lock[data-on="1"] { color: var(--accent); }
+.keep { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 13px; color: var(--accent2); }
+.keep[hidden] { display: none; }
+.table .keep { justify-content: flex-end; }
+.mark { flex-wrap: wrap; }
+.mark .want-btn, .mark .small { white-space: nowrap; }

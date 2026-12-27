@@ -1,0 +1,5 @@
+{# Out-of-band refresh for every entry of one printing: they share their not-for-trade count. #}
+{% with oob = True %}{% for r in entries %}
+{% include "_lock.html" %}
+{% if r.id != skip %}{% include "_keep.html" %}{% endif %}
+{% endfor %}{% endwith %}
