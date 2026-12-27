@@ -38,21 +38,25 @@
 <p class="muted small">"Add all" picks only as many copies as you still need. Everything you add shows up on the <a href="/exchange">Exchange</a> page, for you and for your friend.</p>
 {% for c in result.found %}
 <article class="want-card">
-  {% if c.image %}<img src="{{ c.image }}" alt="" loading="lazy">{% else %}<div class="noimg"></div>{% endif %}
-  <div class="body">
-    <h3>{{ title(c) }}</h3>
-    <span class="muted small">You need {{ c.need }}{% if c.mine %} more (you have {{ c.mine }} of {{ c.quantity }}){% endif %}</span>
-    {% if c.available < c.need %}<span class="warn small"> · friends only have {{ c.available }}</span>{% endif %}
-    <ul class="offers">
-    {% for r in c.offers %}
-      <li>
-        <a href="/u/{{ r.owner }}">{{ r.owner }}</a>
-        <span title="{{ r.set_display or '' }}">{{ r.quantity }}× {{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }}{% if r.finish != 'nonfoil' %} <span class="tag foil">{{ r.finish }}</span>{% endif %}</span>
-        <span>{{ r.price | money }}</span>
+  <h3>{{ c.card_name }}</h3>
+  <span class="muted small">You need {{ c.need }}{% if c.mine %} more (you have {{ c.mine }} of {{ c.quantity }}){% endif %}</span>
+  {% if c.available < c.need %}<span class="warn small"> · friends only have {{ c.available }}</span>{% endif %}
+  <div class="grid">
+  {% for r in c.offers %}
+    <figure class="tile">
+      <a href="{{ r.scryfall_uri or '#' }}" target="_blank" rel="noopener">
+        {% if r.image_normal %}<img src="{{ r.image_small or r.image_normal }}"{% if r.image_small %} data-full="{{ r.image_normal }}"{% endif %} alt="{{ r.display_name }}, {{ r.set_display or r.set_code or 'unknown set' }}" loading="lazy">
+        {% else %}<div class="noimg">{{ r.display_name }}</div>{% endif %}
+      </a>
+      <span class="qty">{{ r.quantity }}×</span>
+      {% if r.finish != 'nonfoil' %}<span class="foilmark">{{ r.finish }}</span>{% endif %}
+      <figcaption>
+        <span class="small" title="{{ r.set_display or '' }}">{{ (r.set_code or '') | upper }} #{{ r.collector_number or '?' }}</span>
+        <span class="row"><a href="/u/{{ r.owner }}">{{ r.owner }}</a><span>{{ r.price | money }}</span></span>
         {% with mark_qty = r.marked, want_qty = [c.need, r.quantity] | min %}{% include "_mark.html" %}{% endwith %}
-      </li>
-    {% endfor %}
-    </ul>
+      </figcaption>
+    </figure>
+  {% endfor %}
   </div>
 </article>
 {% endfor %}

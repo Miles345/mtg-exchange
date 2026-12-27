@@ -128,7 +128,7 @@ def _find_owned(conn, items: list[dict]) -> dict[str, list]:
     price = search.price_expr(config.PRICE_CURRENCY)
     rows = conn.execute(
         f"""SELECT ci.*, c.id AS card_id, u.username AS owner, COALESCE(c.name, ci.name) AS display_name,
-                   c.image_small, c.scryfall_uri, COALESCE(c.set_name, ci.set_name) AS set_display, {price} AS price
+                   c.image_small, c.image_normal, c.scryfall_uri, COALESCE(c.set_name, ci.set_name) AS set_display, {price} AS price
             FROM collection_items ci JOIN users u ON u.id = ci.user_id LEFT JOIN cards c ON c.id = ci.scryfall_id
             WHERE front_key(COALESCE(c.name, ci.name)) IN (SELECT value FROM json_each(?))
             ORDER BY ci.quantity DESC, ci.id""",

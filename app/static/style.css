@@ -128,14 +128,9 @@ td.bad { color: var(--bad); }
 .or { color: var(--muted); font-size: 13px; }
 .friend-bar { display: flex; flex-wrap: wrap; gap: 10px; }
 .friend-bar form { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
-.want-card { display: flex; gap: 14px; padding: 12px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.want-card > img, .want-card > .noimg { width: 64px; height: 89px; flex: none; border-radius: 4px; background: var(--panel2); }
-.want-card .body { flex: 1; min-width: 0; }
+.want-card { padding: 14px; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .want-card h3 { margin: 0; }
-.offers { list-style: none; margin: 8px 0 0; padding: 0; }
-.offers li { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(120px, 2fr) 70px 190px; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-.offers .mark { margin: 0; justify-content: flex-end; }
-@media (max-width: 720px) {
-  .offers li { grid-template-columns: 1fr auto; }
-  .offers .mark { justify-content: flex-start; }
-}
+.want-card .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
+.want-card .tile { max-width: 220px; background: var(--bg); }
+@media (max-width: 480px) { .want-card .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .want-card .mark-qty { width: 38px; } .want-card .mark { gap: 3px; } }

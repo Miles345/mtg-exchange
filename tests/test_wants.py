@@ -89,6 +89,17 @@ def test_check_sorts_cards(group):
     assert {f["name"]: f["cards"] for f in r["friends"]} == {"max": 3, "bea": 3}
 
 
+def test_each_printing_shows_its_own_picture(group):
+    with db.session() as conn:
+        for card_id, set_code in (("p1", "aaa"), ("p2", "bbb")):
+            conn.execute("INSERT INTO cards(id, name, front_name, image_small, image_normal) VALUES (?, 'Ponder', 'Ponder', ?, ?)",
+                         (card_id, f"https://img/{card_id}-small.jpg", f"https://img/{card_id}.jpg"))
+            conn.execute("INSERT INTO collection_items(user_id, scryfall_id, name, set_code) VALUES (1, ?, 'Ponder', ?)",
+                         (card_id, set_code))
+    page = group.post("/wants", data={"cards": "1 Ponder"}).text
+    assert 'src="https://img/p1-small.jpg"' in page and 'src="https://img/p2-small.jpg"' in page
+
+
 def test_front_face_that_is_also_its_own_card(group):
     with db.session() as conn:
         for card_id, name in (("s1", "Smelt"), ("s2", "Smelt // Herd // Saw")):
